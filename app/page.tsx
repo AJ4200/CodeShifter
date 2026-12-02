@@ -16,7 +16,7 @@ import {
   LuWorkflow,
   LuZap,
 } from "react-icons/lu";
-import { Toaster, toast } from "sonner";
+import { toast } from "sonner";
 import { CodeBlock } from "./components/CodeBlock";
 import { CodeExplainer } from "./components/CodeExplainer";
 import Footer from "./components/Footer";
@@ -25,6 +25,7 @@ import LogoMark from "./components/LogoMark";
 import { LanguageSelect } from "./components/LanguageSelect";
 import { ModelSelect } from "./components/ModelSelect";
 import { TextBlock } from "./components/TextBlock";
+import { ThemedToaster } from "./components/ThemedToaster";
 import { ProjectStarter, SnippetGenerator } from "./components/Workbench";
 import { Badge } from "./components/ui/badge";
 import {
@@ -504,7 +505,7 @@ export default function HomePage() {
       </main>
 
       <Footer />
-      <Toaster richColors position="top-right" />
+      <ThemedToaster />
     </div>
   );
 }

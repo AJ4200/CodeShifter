@@ -29,6 +29,7 @@ export function CodeExplainer({ input, output, model }: { input: Source; output:
   const [detecting, setDetecting] = useState(false);
   const [detectionMessage, setDetectionMessage] = useState("Paste code to detect its language, or select one manually.");
   const detectionRequest = useRef<AbortController | null>(null);
+  const explanationRef = useRef<HTMLDivElement | null>(null);
   const [source, setSource] = useState<Source | null>(null);
   const [initialAnswer, setInitialAnswer] = useState("");
   const [messages, setMessages] = useState<ConversationMessage[]>([]);
@@ -39,6 +40,17 @@ export function CodeExplainer({ input, output, model }: { input: Source; output:
     detectionRequest.current?.abort();
     detectionRequest.current = null;
   }, []);
+
+  useEffect(() => {
+    if (!initialAnswer) return;
+    const frame = requestAnimationFrame(() => {
+      explanationRef.current?.scrollIntoView({
+        behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth",
+        block: "start",
+      });
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [initialAnswer]);
 
   function cancelDetection() {
     if (detectionRequest.current) {
@@ -157,7 +169,7 @@ export function CodeExplainer({ input, output, model }: { input: Source; output:
               }
             }}><SelectTrigger><SelectValue /></SelectTrigger><SelectContent><SelectItem value="manual">Explainer editor</SelectItem><SelectItem value="input">Code Shifter input</SelectItem><SelectItem value="output">Code Shifter output</SelectItem></SelectContent></Select>
           </div>
-          {source ? <Button type="button" variant="outline" className="rounded-xl border-sky-400/30 hover:border-sky-400/60" disabled={pending} onClick={reset}><LuRefreshCw /> New explanation</Button> : <Button type="button" className="min-w-40 rounded-xl border border-sky-400/50 bg-sky-400 text-slate-950 shadow-md shadow-sky-500/20 hover:bg-sky-300" disabled={pending || (sourceChoice === "manual" && (detecting || !manualLanguage || !manualCode.trim() || manualCode.length > 12000))} onClick={() => ask(true)}>{pending ? <><LuLoader2 className="animate-spin" /> Explaining...</> : <><LuMessageSquare /> Explain code</>}</Button>}
+          {source ? <Button type="button" variant="outline" className="rounded-xl border-sky-400/50 bg-transparent text-sky-400 hover:border-sky-400 hover:bg-sky-400/10 hover:text-sky-300" disabled={pending} onClick={reset}><LuRefreshCw /> New explanation</Button> : <Button type="button" className="min-w-40 rounded-xl border border-sky-400/50 bg-transparent text-sky-400 shadow-none hover:border-sky-400 hover:bg-sky-400/10 hover:text-sky-300" disabled={pending || (sourceChoice === "manual" && (detecting || !manualLanguage || !manualCode.trim() || manualCode.length > 12000))} onClick={() => ask(true)}>{pending ? <><LuLoader2 className="animate-spin" /> Explaining...</> : <><LuMessageSquare /> Explain code</>}</Button>}
         </div>
         {sourceChoice === "manual" && <div className="space-y-3">
           <div className="flex flex-wrap items-end gap-3">
@@ -168,7 +180,7 @@ export function CodeExplainer({ input, output, model }: { input: Source; output:
                 setDetectionMessage("Language selected manually.");
               }} />
             </div>
-            {!source && <Button type="button" variant="outline" disabled={pending || detecting || !manualCode.trim() || manualCode.length > 12000} onClick={() => detectLanguage(manualCode)}>
+            {!source && <Button type="button" variant="outline" className="rounded-xl border-sky-400/50 bg-transparent text-sky-400 hover:border-sky-400 hover:bg-sky-400/10 hover:text-sky-300" disabled={pending || detecting || !manualCode.trim() || manualCode.length > 12000} onClick={() => detectLanguage(manualCode)}>
               {detecting ? <><LuLoader2 className="animate-spin" /> Detecting...</> : "Detect language"}
             </Button>}
           </div>
@@ -184,13 +196,13 @@ export function CodeExplainer({ input, output, model }: { input: Source; output:
           <p className="text-xs text-muted-foreground">Pasted code is sent to Groq for detection. Check the detected language before explaining; you can also select it manually.</p>
         </div>}
         {source && <>
-          <div className="space-y-3 rounded-2xl border border-sky-400/20 bg-sky-500/[0.04] p-4 text-sm shadow-inner shadow-sky-500/5" aria-live="polite">
+          <div ref={explanationRef} className="scroll-mt-24 space-y-3 rounded-2xl border border-sky-400/20 bg-sky-500/[0.04] p-4 text-sm shadow-inner shadow-sky-500/5" aria-live="polite">
             <p className="text-xs text-muted-foreground">Explaining {source.language} from {sourceChoice === "manual" ? "explainer editor" : sourceChoice === "input" ? "Code Shifter input" : "Code Shifter output"}</p>
             <div><p className="mb-2 font-semibold text-foreground">Explanation</p><MarkdownContent content={initialAnswer} /></div>
             {messages.map((message, index) => <div key={index}><p className="mb-2 font-semibold text-foreground">{message.role === "user" ? "You" : "CodeShifter"}</p>{message.role === "assistant" ? <MarkdownContent content={message.content} /> : <p className="whitespace-pre-wrap text-muted-foreground">{message.content}</p>}</div>)}
           </div>
           <div className="block space-y-1"><Label htmlFor="explanation-question">Follow-up question</Label><Textarea id="explanation-question" maxLength={4000} value={question} disabled={pending || messages.length >= 20} onChange={(event) => setQuestion(event.target.value)} /></div>
-          <div className="flex flex-wrap items-center gap-2"><Button type="button" className="rounded-xl border border-sky-400/50 bg-sky-400 text-slate-950 shadow-md shadow-sky-500/20 hover:bg-sky-300" disabled={pending || !question.trim() || messages.length >= 20} onClick={() => ask(false)}>{pending ? <><LuLoader2 className="animate-spin" /> Thinking...</> : <><LuMessageSquare /> Send question</>}</Button>{messages.length >= 20 && <span className="text-xs text-muted-foreground">Conversation limit reached. Start a new explanation to continue.</span>}</div>
+          <div className="flex flex-wrap items-center gap-2"><Button type="button" className="rounded-xl border border-sky-400/50 bg-transparent text-sky-400 shadow-none hover:border-sky-400 hover:bg-sky-400/10 hover:text-sky-300" disabled={pending || !question.trim() || messages.length >= 20} onClick={() => ask(false)}>{pending ? <><LuLoader2 className="animate-spin" /> Thinking...</> : <><LuMessageSquare /> Send question</>}</Button>{messages.length >= 20 && <span className="text-xs text-muted-foreground">Conversation limit reached. Start a new explanation to continue.</span>}</div>
         </>}
       </CardContent>
     </Card>
