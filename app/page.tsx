@@ -14,12 +14,14 @@ import {
 } from "react-icons/lu";
 import { Toaster, toast } from "sonner";
 import { CodeBlock } from "./components/CodeBlock";
+import { CodeExplainer } from "./components/CodeExplainer";
 import Footer from "./components/Footer";
 import Header from "./components/Header";
 import LogoMark from "./components/LogoMark";
 import { LanguageSelect } from "./components/LanguageSelect";
 import { ModelSelect } from "./components/ModelSelect";
 import { TextBlock } from "./components/TextBlock";
+import { Workbench } from "./components/Workbench";
 import { Badge } from "./components/ui/badge";
 import {
   Card,
@@ -41,7 +43,7 @@ export default function HomePage() {
   const [outputLanguage, setOutputLanguage] = useState<string>("Python");
   const [inputCode, setInputCode] = useState<string>("");
   const [outputCode, setOutputCode] = useState<string>("");
-  const [model, setModel] = useState<GroqModel>("llama-3.3-70b-versatile");
+  const [model, setModel] = useState<GroqModel>("openai/gpt-oss-120b");
   const [loading, setLoading] = useState<boolean>(false);
   const [hasTranslated, setHasTranslated] = useState<boolean>(false);
   const [didCopy, setDidCopy] = useState<boolean>(false);
@@ -439,10 +441,28 @@ export default function HomePage() {
             </span>
             <span className="flex items-center gap-1">
               <LuGauge size={12} />
-              {model.includes("70b") ? "Max quality" : "Balanced speed"}
+              {model === "openai/gpt-oss-120b" ? "Max quality" : "Balanced speed"}
             </span>
           </div>
         </Card>
+
+        <CodeExplainer
+          model={model}
+          input={{ code: inputCode, language: inputLanguage }}
+          output={{ code: hasTranslated ? outputCode : "", language: outputLanguage }}
+        />
+        <Workbench
+          model={model}
+          onUseSnippet={(language, code) => {
+            setMode("code");
+            setInputLanguage(language);
+            setInputCode(code);
+            setOutputCode("");
+            setHasTranslated(false);
+            setDidCopy(false);
+            toast.success("Snippet loaded into the translation input.");
+          }}
+        />
       </main>
 
       <Footer />

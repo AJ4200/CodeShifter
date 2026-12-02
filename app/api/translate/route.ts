@@ -20,6 +20,8 @@ export async function POST(req: Request): Promise<Response> {
       model: groq(model),
       prompt,
       temperature: 0,
+      maxTokens: 4096,
+      providerOptions: { groq: { reasoningFormat: "hidden" } },
     });
 
     const text = result.text?.trim();
