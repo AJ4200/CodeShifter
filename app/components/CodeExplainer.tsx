@@ -1,11 +1,15 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { LuLoader2, LuMessageSquare, LuRefreshCw } from "react-icons/lu";
 import { toast } from "sonner";
+import { codeSyntax } from "../lib/code-syntax";
+import { languages } from "../lib/languages";
 import type { GroqModel } from "../types/types";
 import type { ConversationMessage } from "../types/workbench";
 import { requestWorkbench } from "./Workbench";
+import { CodeBlock } from "./CodeBlock";
+import { LanguageSelect } from "./LanguageSelect";
 import { MarkdownContent } from "./MarkdownContent";
 import { Button } from "./ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "./ui/card";
@@ -19,16 +23,82 @@ interface Source {
 }
 
 export function CodeExplainer({ input, output, model }: { input: Source; output: Source; model: GroqModel }) {
-  const [sourceChoice, setSourceChoice] = useState<"input" | "output">("input");
+  const [sourceChoice, setSourceChoice] = useState<"manual" | "input" | "output">("manual");
+  const [manualCode, setManualCode] = useState("");
+  const [manualLanguage, setManualLanguage] = useState("");
+  const [detecting, setDetecting] = useState(false);
+  const [detectionMessage, setDetectionMessage] = useState("Paste code to detect its language, or select one manually.");
+  const detectionRequest = useRef<AbortController | null>(null);
   const [source, setSource] = useState<Source | null>(null);
   const [initialAnswer, setInitialAnswer] = useState("");
   const [messages, setMessages] = useState<ConversationMessage[]>([]);
   const [question, setQuestion] = useState("");
   const [pending, setPending] = useState(false);
 
+  useEffect(() => () => {
+    detectionRequest.current?.abort();
+    detectionRequest.current = null;
+  }, []);
+
+  function cancelDetection() {
+    if (detectionRequest.current) {
+      detectionRequest.current.abort();
+      setDetectionMessage("Detection cancelled. Detect again or select a language.");
+    }
+    detectionRequest.current = null;
+    setDetecting(false);
+  }
+
+  async function detectLanguage(code: string) {
+    cancelDetection();
+    setManualLanguage("");
+    if (!code.trim() || code.length > 12000) {
+      setDetectionMessage("Enter code of up to 12,000 characters, then detect or select a language.");
+      return;
+    }
+    const controller = new AbortController();
+    detectionRequest.current = controller;
+    setDetecting(true);
+    setDetectionMessage("Detecting language...");
+    try {
+      const response = await fetch("/api/detect-language", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ code, model }),
+        signal: controller.signal,
+      });
+      if (!response.ok) throw new Error((await response.text()) || "Language detection failed.");
+      const result: unknown = await response.json();
+      if (detectionRequest.current !== controller) return;
+      if (typeof result !== "object" || result === null || !("language" in result)) {
+        throw new Error("Language detection returned an invalid response.");
+      }
+      if (result.language === null) {
+        setDetectionMessage("Language could not be determined. Select it manually.");
+      } else if (typeof result.language === "string" && languages.some((language) => language === result.language)) {
+        setManualLanguage(result.language);
+        setDetectionMessage(`Detected ${result.language}. You can change it if needed.`);
+      } else {
+        throw new Error("Language detection returned an invalid response.");
+      }
+    } catch (error) {
+      if (controller.signal.aborted) return;
+      const message = error instanceof Error ? error.message : "Language detection failed.";
+      setDetectionMessage(message);
+      toast.error(message);
+    } finally {
+      if (detectionRequest.current === controller) {
+        detectionRequest.current = null;
+        setDetecting(false);
+      }
+    }
+  }
+
   async function ask(initial: boolean) {
-    const selected = initial ? (sourceChoice === "input" ? input : output) : source;
-    if (!selected || !selected.code.trim() || selected.language === "Natural Language") {
+    const selected = initial
+      ? sourceChoice === "manual" ? { code: manualCode, language: manualLanguage } : sourceChoice === "input" ? input : output
+      : source;
+    if (!selected || !selected.code.trim() || !selected.language || selected.language === "Natural Language") {
       toast.error("Choose non-empty code in a programming language to explain.");
       return;
     }
@@ -74,19 +144,48 @@ export function CodeExplainer({ input, output, model }: { input: Source; output:
       <div className="pointer-events-none absolute bottom-0 right-0 h-36 w-36 rounded-full bg-blue-500/10 blur-3xl" />
       <CardHeader className="relative space-y-2">
         <div className="flex items-center gap-3"><span className="flex h-10 w-10 items-center justify-center rounded-xl border border-sky-400/30 bg-sky-400/10 text-sky-400 shadow-lg shadow-sky-500/10"><LuMessageSquare size={18} /></span><div><CardTitle>Code Explain</CardTitle><p className="mt-0.5 text-[10px] font-semibold uppercase tracking-[0.18em] text-sky-400/80">Insight workspace</p></div></div>
-        <CardDescription>Get a clear explanation of your original input or latest shifted code, then continue with text follow-up questions.</CardDescription>
+        <CardDescription>Paste or type code here, or use Code Shifter input or output. Then ask follow-up questions.</CardDescription>
       </CardHeader>
       <CardContent className="relative space-y-4">
         <div className="flex flex-wrap items-end gap-3">
           <div className="min-w-52 space-y-1">
             <Label>Code to explain</Label>
-            <Select value={sourceChoice} disabled={pending || source !== null} onValueChange={(value) => setSourceChoice(value as "input" | "output")}><SelectTrigger><SelectValue /></SelectTrigger><SelectContent><SelectItem value="input">Code Shifter input</SelectItem><SelectItem value="output">Code Shifter output</SelectItem></SelectContent></Select>
+            <Select value={sourceChoice} disabled={pending || source !== null} onValueChange={(value) => {
+              if (value === "manual" || value === "input" || value === "output") {
+                cancelDetection();
+                setSourceChoice(value);
+              }
+            }}><SelectTrigger><SelectValue /></SelectTrigger><SelectContent><SelectItem value="manual">Explainer editor</SelectItem><SelectItem value="input">Code Shifter input</SelectItem><SelectItem value="output">Code Shifter output</SelectItem></SelectContent></Select>
           </div>
-          {source ? <Button type="button" variant="outline" className="rounded-xl border-sky-400/30 hover:border-sky-400/60" disabled={pending} onClick={reset}><LuRefreshCw /> New explanation</Button> : <Button type="button" className="min-w-40 rounded-xl border border-sky-400/50 bg-sky-400 text-slate-950 shadow-md shadow-sky-500/20 hover:bg-sky-300" disabled={pending} onClick={() => ask(true)}>{pending ? <><LuLoader2 className="animate-spin" /> Explaining...</> : <><LuMessageSquare /> Explain code</>}</Button>}
+          {source ? <Button type="button" variant="outline" className="rounded-xl border-sky-400/30 hover:border-sky-400/60" disabled={pending} onClick={reset}><LuRefreshCw /> New explanation</Button> : <Button type="button" className="min-w-40 rounded-xl border border-sky-400/50 bg-sky-400 text-slate-950 shadow-md shadow-sky-500/20 hover:bg-sky-300" disabled={pending || (sourceChoice === "manual" && (detecting || !manualLanguage || !manualCode.trim() || manualCode.length > 12000))} onClick={() => ask(true)}>{pending ? <><LuLoader2 className="animate-spin" /> Explaining...</> : <><LuMessageSquare /> Explain code</>}</Button>}
         </div>
+        {sourceChoice === "manual" && <div className="space-y-3">
+          <div className="flex flex-wrap items-end gap-3">
+            <div className="min-w-52">
+              <LanguageSelect label="Code language" language={manualLanguage} includeNaturalLanguage={false} disabled={pending || source !== null} onChange={(value) => {
+                cancelDetection();
+                setManualLanguage(value);
+                setDetectionMessage("Language selected manually.");
+              }} />
+            </div>
+            {!source && <Button type="button" variant="outline" disabled={pending || detecting || !manualCode.trim() || manualCode.length > 12000} onClick={() => detectLanguage(manualCode)}>
+              {detecting ? <><LuLoader2 className="animate-spin" /> Detecting...</> : "Detect language"}
+            </Button>}
+          </div>
+          <p className="text-xs text-muted-foreground" aria-live="polite">{detectionMessage}</p>
+          {manualLanguage && codeSyntax(manualLanguage).length === 0 && <p className="text-xs text-muted-foreground">Syntax highlighting is not available for {manualLanguage}; code is shown as plain text.</p>}
+          <CodeBlock code={manualCode} language={manualLanguage} editable={!pending && !source} onChange={(value) => {
+            if (detectionRequest.current) {
+              cancelDetection();
+              setDetectionMessage("Code changed. Detect again or select a language.");
+            }
+            setManualCode(value);
+          }} onPaste={detectLanguage} />
+          <p className="text-xs text-muted-foreground">Pasted code is sent to Groq for detection. Check the detected language before explaining; you can also select it manually.</p>
+        </div>}
         {source && <>
           <div className="space-y-3 rounded-2xl border border-sky-400/20 bg-sky-500/[0.04] p-4 text-sm shadow-inner shadow-sky-500/5" aria-live="polite">
-            <p className="text-xs text-muted-foreground">Explaining {source.language} from {sourceChoice === "input" ? "Code Shifter input" : "Code Shifter output"}</p>
+            <p className="text-xs text-muted-foreground">Explaining {source.language} from {sourceChoice === "manual" ? "explainer editor" : sourceChoice === "input" ? "Code Shifter input" : "Code Shifter output"}</p>
             <div><p className="mb-2 font-semibold text-foreground">Explanation</p><MarkdownContent content={initialAnswer} /></div>
             {messages.map((message, index) => <div key={index}><p className="mb-2 font-semibold text-foreground">{message.role === "user" ? "You" : "CodeShifter"}</p>{message.role === "assistant" ? <MarkdownContent content={message.content} /> : <p className="whitespace-pre-wrap text-muted-foreground">{message.content}</p>}</div>)}
           </div>

@@ -4,24 +4,34 @@ import { StreamLanguage } from "@codemirror/language";
 import { go } from "@codemirror/legacy-modes/mode/go";
 import { tokyoNight } from "@uiw/codemirror-theme-tokyo-night";
 import CodeMirror from "@uiw/react-codemirror";
-import { FC, useEffect, useState } from "react";
+import { FC, useEffect, useMemo, useState } from "react";
 import { LuCheck, LuCopy, LuX } from "react-icons/lu";
 import { copyToClipboard } from "../utils/copy";
+import { codeSyntax } from "../lib/code-syntax";
 import { Button } from "./ui/button";
 
 interface Props {
   code: string;
   editable?: boolean;
   onChange?: (value: string) => void;
+  language?: string;
+  onPaste?: (value: string) => void;
 }
 
 export const CodeBlock: FC<Props> = ({
   code,
   editable = false,
   onChange = () => {},
+  language,
+  onPaste,
 }) => {
   const [copyState, setCopyState] = useState<"idle" | "success" | "error">(
     "idle",
+  );
+  const hasPhpTags = language === "PHP" && code.includes("<?");
+  const extensions = useMemo(
+    () => language === undefined ? [StreamLanguage.define(go)] : codeSyntax(language, hasPhpTags),
+    [language, hasPhpTags],
   );
 
   useEffect(() => {
@@ -72,9 +82,15 @@ export const CodeBlock: FC<Props> = ({
       <CodeMirror
         editable={editable}
         value={code}
-        extensions={[StreamLanguage.define(go)]}
+        extensions={extensions}
+        aria-label="Code editor"
         theme={tokyoNight}
-        onChange={(value) => onChange(value)}
+        onChange={(value, update) => {
+          onChange(value);
+          if (update.transactions.some((transaction) => transaction.isUserEvent("input.paste"))) {
+            onPaste?.(value);
+          }
+        }}
         height="300px"
         maxHeight="300px"
         style={{ fontSize: "13px" }}

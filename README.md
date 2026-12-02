@@ -72,10 +72,14 @@ project file into Code Shifter. Follow the generated setup
 instructions; some technologies require a host project, database, or external
 tool. AI-generated code and commands can be incorrect, so review them before use.
 
-The explainer uses a snapshot of the original input or the latest shifted output.
-Follow-up questions are text-based. Code, questions, and conversation history are
-sent to Groq to generate answers. Start a new explanation to use changed code or
-continue after reaching the conversation limit.
+The explainer has its own editor, or can use a snapshot of Code Shifter's input
+or output. Pasting into the explainer editor sends the code to Groq to detect its
+language and apply syntax highlighting. Check the result and change the language
+manually if needed; unsupported highlighters display plain text. Typed code can
+also be detected with **Detect language** or assigned a language manually.
+Follow-up questions are text-based. Code, questions, and conversation history
+are sent to Groq to generate answers. Start a new explanation to use changed
+code or continue after reaching the conversation limit.
 
 ## Scripts
 - `pnpm dev`
