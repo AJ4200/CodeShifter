@@ -15,7 +15,7 @@ export const SelectTrigger = React.forwardRef<
   <SelectPrimitive.Trigger
     ref={ref}
     className={cn(
-      "flex h-10 w-full items-center justify-between rounded-md border border-input bg-background/80 px-3 py-2 text-sm text-foreground shadow-sm transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background data-[placeholder]:text-muted-foreground data-[state=open]:border-primary/70 data-[state=open]:ring-1 data-[state=open]:ring-primary/30 disabled:cursor-not-allowed disabled:opacity-50 hover:border-primary/60",
+      "flex h-10 w-full items-center justify-between rounded-xl border border-input bg-background/95 px-3 py-2 text-sm text-foreground shadow-inner shadow-black/10 transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background data-[placeholder]:text-muted-foreground data-[state=open]:border-primary/70 data-[state=open]:ring-1 data-[state=open]:ring-primary/30 disabled:cursor-not-allowed disabled:opacity-50 hover:border-primary/60",
       className,
     )}
     {...props}
@@ -36,7 +36,7 @@ export const SelectContent = React.forwardRef<
     <SelectPrimitive.Content
       ref={ref}
       className={cn(
-        "relative z-50 max-h-[300px] min-w-[8rem] overflow-hidden rounded-md border border-border/60 bg-popover text-popover-foreground shadow-lg",
+        "relative z-50 max-h-[300px] min-w-[8rem] overflow-hidden rounded-xl border border-border/80 bg-popover/95 text-popover-foreground shadow-xl shadow-black/30 backdrop-blur-xl",
         position === "popper" &&
           "data-[side=bottom]:translate-y-1 data-[side=top]:-translate-y-1",
         className,
@@ -50,7 +50,7 @@ export const SelectContent = React.forwardRef<
       </SelectPrimitive.ScrollUpButton>
       <SelectPrimitive.Viewport
         className={cn(
-          "p-1",
+          "bg-popover/95 p-1",
           position === "popper" &&
             "w-full min-w-[var(--radix-select-trigger-width)]",
         )}

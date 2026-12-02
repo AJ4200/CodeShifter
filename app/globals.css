@@ -67,6 +67,12 @@
     border-color: hsl(var(--border));
   }
 
+  select option,
+  select optgroup {
+    background-color: hsl(var(--popover));
+    color: hsl(var(--popover-foreground));
+  }
+
   ::selection {
     background: hsl(var(--primary) / 0.25);
     color: hsl(var(--foreground));

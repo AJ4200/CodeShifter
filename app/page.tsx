@@ -5,8 +5,12 @@ import {
   LuArrowRight,
   LuBinary,
   LuCloudLightning,
+  LuCode2,
+  LuFileCode2,
+  LuFolderPlus,
   LuGauge,
   LuLoader2,
+  LuMessageSquare,
   LuShieldCheck,
   LuSparkles,
   LuWorkflow,
@@ -21,7 +25,7 @@ import LogoMark from "./components/LogoMark";
 import { LanguageSelect } from "./components/LanguageSelect";
 import { ModelSelect } from "./components/ModelSelect";
 import { TextBlock } from "./components/TextBlock";
-import { Workbench } from "./components/Workbench";
+import { ProjectStarter, SnippetGenerator } from "./components/Workbench";
 import { Badge } from "./components/ui/badge";
 import {
   Card,
@@ -36,6 +40,14 @@ import { copyToClipboard } from "./utils/copy";
 import { cn } from "@/lib/utils";
 
 type Mode = "code" | "natural";
+type Feature = "shifter" | "explain" | "snippets" | "projects";
+
+const features: { id: Feature; label: string; description: string; icon: typeof LuCode2 }[] = [
+  { id: "shifter", label: "Code Shifter", description: "Translate or generate code", icon: LuCode2 },
+  { id: "explain", label: "Code Explain", description: "Understand input or output", icon: LuMessageSquare },
+  { id: "snippets", label: "Snippet Generator", description: "Create focused examples", icon: LuFileCode2 },
+  { id: "projects", label: "Project Starter", description: "Scaffold a small project", icon: LuFolderPlus },
+];
 
 export default function HomePage() {
   const [mode, setMode] = useState<Mode>("code");
@@ -48,6 +60,7 @@ export default function HomePage() {
   const [hasTranslated, setHasTranslated] = useState<boolean>(false);
   const [didCopy, setDidCopy] = useState<boolean>(false);
   const [showSplash, setShowSplash] = useState<boolean>(true);
+  const [activeFeature, setActiveFeature] = useState<Feature>("shifter");
 
   useEffect(() => {
     const t = setTimeout(() => setShowSplash(false), 900);
@@ -226,6 +239,20 @@ export default function HomePage() {
           </div>
         </section>
 
+        <Card className="relative overflow-hidden border-border/60 bg-card/80 p-3 backdrop-blur">
+          <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_top_right,hsl(var(--primary)/0.12),transparent_45%)]" />
+          <div className="relative flex flex-col gap-3 xl:flex-row xl:items-center xl:justify-between">
+            <div className="grid w-full grid-cols-2 gap-1 rounded-2xl border border-border/60 bg-muted/50 p-1.5 sm:grid-cols-4 xl:max-w-3xl" role="tablist" aria-label="CodeShifter features">
+              {features.map(({ id, label, description, icon: Icon }) => <button key={id} type="button" role="tab" aria-selected={activeFeature === id} onClick={() => setActiveFeature(id)} className={cn("group flex min-h-15 items-center gap-2 rounded-xl px-2.5 py-2 text-left transition-all duration-200", activeFeature === id ? "bg-primary text-primary-foreground shadow-lg shadow-primary/25 ring-1 ring-primary/70" : "text-muted-foreground hover:bg-background/80 hover:text-foreground")}>
+                <span className={cn("flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border", activeFeature === id ? "border-primary-foreground/25 bg-primary-foreground/10" : "border-border/60 bg-background/50 group-hover:border-primary/30")}><Icon size={16} /></span>
+                <span className="min-w-0"><span className="block truncate text-xs font-semibold sm:text-sm">{label}</span><span className={cn("hidden truncate text-[10px] sm:block", activeFeature === id ? "text-primary-foreground/75" : "text-muted-foreground")}>{description}</span></span>
+              </button>)}
+            </div>
+            <div className="min-w-[220px] xl:w-60"><ModelSelect model={model} onChange={setModel} /></div>
+          </div>
+        </Card>
+
+        {activeFeature === "shifter" && <>
         <Card className="relative overflow-hidden border-border/60 bg-card/80 p-4 backdrop-blur">
           <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_top,hsl(var(--primary)/0.12),transparent_55%)]" />
           <div className="relative flex flex-col gap-4">
@@ -287,9 +314,7 @@ export default function HomePage() {
                   </button>
                 </div>
               </div>
-              <div className="min-w-[240px]">
-                <ModelSelect model={model} onChange={setModel} />
-              </div>
+              <p className="max-w-sm text-xs text-muted-foreground">Choose how you want to start, then enter code first and review the shifted code second.</p>
             </div>
           </div>
         </Card>
@@ -298,7 +323,7 @@ export default function HomePage() {
           <Card className="relative">
             <CardHeader className="flex flex-col gap-4 pb-4 sm:flex-row sm:items-start sm:justify-between">
               <div className="space-y-1">
-                <CardTitle>Original Input</CardTitle>
+                <CardTitle>Code Entry</CardTitle>
                 <CardDescription>
                   Paste code or describe what you need.
                 </CardDescription>
@@ -351,7 +376,7 @@ export default function HomePage() {
             <CardHeader className="flex flex-col gap-4 pb-4 sm:flex-row sm:items-start sm:justify-between">
               <div className="space-y-1">
                 <CardTitle className="flex items-center gap-2">
-                  {hasTranslated ? "Shifted Output" : "Output"}
+                  Shifted Code
                   {hasTranslated && didCopy && (
                     <Badge className="px-2 py-0 text-[10px] uppercase tracking-wide">
                       Copied
@@ -446,12 +471,14 @@ export default function HomePage() {
           </div>
         </Card>
 
-        <CodeExplainer
+        </>}
+
+        {activeFeature === "explain" && <CodeExplainer
           model={model}
           input={{ code: inputCode, language: inputLanguage }}
           output={{ code: hasTranslated ? outputCode : "", language: outputLanguage }}
-        />
-        <Workbench
+        />}
+        {activeFeature === "snippets" && <SnippetGenerator
           model={model}
           onUseSnippet={(language, code) => {
             setMode("code");
@@ -460,9 +487,20 @@ export default function HomePage() {
             setOutputCode("");
             setHasTranslated(false);
             setDidCopy(false);
-            toast.success("Snippet loaded into the translation input.");
+            setActiveFeature("shifter");
+            toast.success("Snippet loaded into Code Shifter.");
           }}
-        />
+        />}
+        {activeFeature === "projects" && <ProjectStarter model={model} onUseProjectFile={(language, code) => {
+          setMode("code");
+          setInputLanguage(language);
+          setInputCode(code);
+          setOutputCode("");
+          setHasTranslated(false);
+          setDidCopy(false);
+          setActiveFeature("shifter");
+          toast.success("Project file loaded into Code Shifter.");
+        }} />}
       </main>
 
       <Footer />
