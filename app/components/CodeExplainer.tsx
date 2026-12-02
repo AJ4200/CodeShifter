@@ -82,7 +82,7 @@ export function CodeExplainer({ input, output, model }: { input: Source; output:
             <Label>Code to explain</Label>
             <Select value={sourceChoice} disabled={pending || source !== null} onValueChange={(value) => setSourceChoice(value as "input" | "output")}><SelectTrigger><SelectValue /></SelectTrigger><SelectContent><SelectItem value="input">Code Shifter input</SelectItem><SelectItem value="output">Code Shifter output</SelectItem></SelectContent></Select>
           </div>
-          {source ? <Button type="button" variant="outline" className="rounded-xl" disabled={pending} onClick={reset}><LuRefreshCw /> New explanation</Button> : <Button type="button" className="min-w-40 rounded-xl shadow-md shadow-primary/20" disabled={pending} onClick={() => ask(true)}>{pending ? <><LuLoader2 className="animate-spin" /> Explaining...</> : <><LuMessageSquare /> Explain code</>}</Button>}
+          {source ? <Button type="button" variant="outline" className="rounded-xl border-sky-400/30 hover:border-sky-400/60" disabled={pending} onClick={reset}><LuRefreshCw /> New explanation</Button> : <Button type="button" className="min-w-40 rounded-xl border border-sky-400/50 bg-sky-400 text-slate-950 shadow-md shadow-sky-500/20 hover:bg-sky-300" disabled={pending} onClick={() => ask(true)}>{pending ? <><LuLoader2 className="animate-spin" /> Explaining...</> : <><LuMessageSquare /> Explain code</>}</Button>}
         </div>
         {source && <>
           <div className="space-y-3 rounded-2xl border border-sky-400/20 bg-sky-500/[0.04] p-4 text-sm shadow-inner shadow-sky-500/5" aria-live="polite">
@@ -91,7 +91,7 @@ export function CodeExplainer({ input, output, model }: { input: Source; output:
             {messages.map((message, index) => <div key={index}><p className="mb-2 font-semibold text-foreground">{message.role === "user" ? "You" : "CodeShifter"}</p>{message.role === "assistant" ? <MarkdownContent content={message.content} /> : <p className="whitespace-pre-wrap text-muted-foreground">{message.content}</p>}</div>)}
           </div>
           <div className="block space-y-1"><Label htmlFor="explanation-question">Follow-up question</Label><Textarea id="explanation-question" maxLength={4000} value={question} disabled={pending || messages.length >= 20} onChange={(event) => setQuestion(event.target.value)} /></div>
-          <div className="flex flex-wrap items-center gap-2"><Button type="button" className="rounded-xl" disabled={pending || !question.trim() || messages.length >= 20} onClick={() => ask(false)}>{pending ? <><LuLoader2 className="animate-spin" /> Thinking...</> : <><LuMessageSquare /> Send question</>}</Button>{messages.length >= 20 && <span className="text-xs text-muted-foreground">Conversation limit reached. Start a new explanation to continue.</span>}</div>
+          <div className="flex flex-wrap items-center gap-2"><Button type="button" className="rounded-xl border border-sky-400/50 bg-sky-400 text-slate-950 shadow-md shadow-sky-500/20 hover:bg-sky-300" disabled={pending || !question.trim() || messages.length >= 20} onClick={() => ask(false)}>{pending ? <><LuLoader2 className="animate-spin" /> Thinking...</> : <><LuMessageSquare /> Send question</>}</Button>{messages.length >= 20 && <span className="text-xs text-muted-foreground">Conversation limit reached. Start a new explanation to continue.</span>}</div>
         </>}
       </CardContent>
     </Card>
