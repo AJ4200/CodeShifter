@@ -28,6 +28,81 @@ function downloadFile(path: string, content: string) {
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
+function crc32(bytes: Uint8Array) {
+  let crc = 0xffffffff;
+  for (const byte of bytes) {
+    crc ^= byte;
+    for (let bit = 0; bit < 8; bit += 1) crc = (crc >>> 1) ^ (0xedb88320 & -(crc & 1));
+  }
+  return (crc ^ 0xffffffff) >>> 0;
+}
+
+function write16(target: Uint8Array, offset: number, value: number) {
+  target[offset] = value & 0xff;
+  target[offset + 1] = (value >>> 8) & 0xff;
+}
+
+function write32(target: Uint8Array, offset: number, value: number) {
+  write16(target, offset, value);
+  write16(target, offset + 2, value >>> 16);
+}
+
+function createProjectZip(files: ProjectTemplate["files"]) {
+  const encoder = new TextEncoder();
+  const localFiles: Uint8Array[] = [];
+  const centralFiles: Uint8Array[] = [];
+  let offset = 0;
+  const now = new Date();
+  const dosTime = (now.getHours() << 11) | (now.getMinutes() << 5) | Math.floor(now.getSeconds() / 2);
+  const dosDate = ((now.getFullYear() - 1980) << 9) | ((now.getMonth() + 1) << 5) | now.getDate();
+
+  for (const file of files) {
+    const name = encoder.encode(file.path);
+    const content = encoder.encode(file.content);
+    const checksum = crc32(content);
+    const local = new Uint8Array(30 + name.length + content.length);
+    write32(local, 0, 0x04034b50);
+    write16(local, 4, 20);
+    write16(local, 6, 0x0800);
+    write16(local, 8, 0);
+    write16(local, 10, dosTime);
+    write16(local, 12, dosDate);
+    write32(local, 14, checksum);
+    write32(local, 18, content.length);
+    write32(local, 22, content.length);
+    write16(local, 26, name.length);
+    local.set(name, 30);
+    local.set(content, 30 + name.length);
+    localFiles.push(local);
+
+    const central = new Uint8Array(46 + name.length);
+    write32(central, 0, 0x02014b50);
+    write16(central, 4, 20);
+    write16(central, 6, 20);
+    write16(central, 8, 0x0800);
+    write16(central, 10, 0);
+    write16(central, 12, dosTime);
+    write16(central, 14, dosDate);
+    write32(central, 16, checksum);
+    write32(central, 20, content.length);
+    write32(central, 24, content.length);
+    write16(central, 28, name.length);
+    write32(central, 42, offset);
+    central.set(name, 46);
+    centralFiles.push(central);
+    offset += local.length;
+  }
+
+  const centralSize = centralFiles.reduce((total, file) => total + file.length, 0);
+  const end = new Uint8Array(22);
+  write32(end, 0, 0x06054b50);
+  write16(end, 8, files.length);
+  write16(end, 10, files.length);
+  write32(end, 12, centralSize);
+  write32(end, 16, offset);
+  return new Blob([...localFiles, ...centralFiles, end].map((part) => part.buffer as ArrayBuffer), { type: "application/zip" });
+}
+
 export function SnippetGenerator({ model, onUseSnippet }: { model: GroqModel; onUseSnippet: (language: string, code: string) => void }) {
   const [language, setLanguage] = useState("JavaScript");
   const [topic, setTopic] = useState(topics[0]);
@@ -74,6 +149,7 @@ export function ProjectStarter({ model, onUseProjectFile }: { model: GroqModel; 
   const [project, setProject] = useState("A minimal starter project");
   const [template, setTemplate] = useState<ProjectTemplate | null>(null);
   const [pending, setPending] = useState(false);
+  const [downloading, setDownloading] = useState(false);
 
   async function generate() {
     if (!project.trim() || project.length > 500) return toast.error("Enter a description of up to 500 characters.");
@@ -90,6 +166,25 @@ export function ProjectStarter({ model, onUseProjectFile }: { model: GroqModel; 
     }
   }
 
+  async function downloadAll() {
+    if (!template) return;
+    setDownloading(true);
+    try {
+      await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
+      const url = URL.createObjectURL(createProjectZip(template.files));
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = "codeshifter-project.zip";
+      link.click();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+      toast.success("Project ZIP downloaded.");
+    } catch {
+      toast.error("Could not create the project ZIP.");
+    } finally {
+      setDownloading(false);
+    }
+  }
+
   return <Card id="projects" className="relative overflow-hidden border-violet-400/20 bg-card/85 shadow-xl shadow-violet-950/20 backdrop-blur">
     <div className="pointer-events-none absolute -left-20 top-8 h-56 w-56 rounded-full bg-violet-400/15 blur-3xl" />
     <div className="pointer-events-none absolute bottom-0 right-8 h-32 w-32 rounded-full bg-fuchsia-400/10 blur-3xl" />
@@ -100,7 +195,7 @@ export function ProjectStarter({ model, onUseProjectFile }: { model: GroqModel; 
       <Button type="button" disabled={pending} onClick={generate} className="min-w-44 rounded-xl shadow-md shadow-primary/20">
         {pending ? <><LuLoader2 className="animate-spin" /> Building project...</> : <><LuSparkles /> Generate project</>}
       </Button>
-      {template && <div className="space-y-3 rounded-2xl border border-violet-400/20 bg-violet-500/[0.04] p-3 sm:p-4"><p className="text-sm">{template.description}</p><div><h3 className="text-xs font-semibold">Setup and run</h3><p className="mt-1 whitespace-pre-wrap text-xs text-muted-foreground">{template.instructions}</p></div><p className="text-xs text-muted-foreground">Review all generated code and commands before using them.</p>{template.files.map((file) => <details key={file.path} className="rounded-xl border border-border/60 bg-card/40 p-3 transition hover:border-violet-400/30"><summary className="cursor-pointer break-all text-sm font-medium">{file.path}</summary><pre className="my-3 max-h-60 overflow-auto whitespace-pre text-xs">{file.content}</pre><div className="flex flex-wrap gap-2"><Button type="button" variant="outline" size="sm" className="rounded-lg" onClick={() => downloadFile(file.path, file.content)}><LuDownload /> Download file</Button><Button type="button" variant="outline" size="sm" onClick={() => onUseProjectFile(language, file.content)}>Use in Code Shifter</Button></div></details>)}</div>}
+      {template && <div className="space-y-3 rounded-2xl border border-violet-400/20 bg-violet-500/[0.04] p-3 sm:p-4"><div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between"><p className="text-sm">{template.description}</p><Button type="button" variant="outline" className="shrink-0 rounded-xl border-violet-400/30 hover:border-violet-400/60" disabled={downloading} onClick={downloadAll}>{downloading ? <><LuLoader2 className="animate-spin" /> Creating ZIP...</> : <><LuDownload /> Download all as ZIP</>}</Button></div><div><h3 className="text-xs font-semibold">Setup and run</h3><p className="mt-1 whitespace-pre-wrap text-xs text-muted-foreground">{template.instructions}</p></div><p className="text-xs text-muted-foreground">Review all generated code and commands before using them.</p>{template.files.map((file) => <details key={file.path} className="rounded-xl border border-border/60 bg-card/40 p-3 transition hover:border-violet-400/30"><summary className="cursor-pointer break-all text-sm font-medium">{file.path}</summary><pre className="my-3 max-h-60 overflow-auto whitespace-pre text-xs">{file.content}</pre><div className="flex flex-wrap gap-2"><Button type="button" variant="outline" size="sm" className="rounded-lg" onClick={() => downloadFile(file.path, file.content)}><LuDownload /> Download file</Button><Button type="button" variant="outline" size="sm" onClick={() => onUseProjectFile(language, file.content)}>Use in Code Shifter</Button></div></details>)}</div>}
     </CardContent>
   </Card>;
 }

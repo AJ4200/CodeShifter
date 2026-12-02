@@ -15,6 +15,7 @@ interface Props {
   onChange: (language: string) => void;
   label?: string;
   disabled?: boolean;
+  includeNaturalLanguage?: boolean;
 }
 
 export const LanguageSelect: FC<Props> = ({
@@ -22,6 +23,7 @@ export const LanguageSelect: FC<Props> = ({
   onChange,
   label,
   disabled = false,
+  includeNaturalLanguage = true,
 }) => {
   return (
     <div className="flex flex-col gap-1">
@@ -31,7 +33,7 @@ export const LanguageSelect: FC<Props> = ({
           <SelectValue placeholder="Select language" />
         </SelectTrigger>
         <SelectContent>
-          {["Natural Language", ...languages].map((lang) => (
+          {(includeNaturalLanguage ? ["Natural Language", ...languages] : languages).map((lang) => (
             <SelectItem key={lang} value={lang}>
               {lang}
             </SelectItem>
