@@ -1,3 +1,5 @@
+import { Textarea } from "./ui/textarea";
+
 interface Props {
   text: string;
   editable?: boolean;
@@ -18,8 +20,8 @@ export const TextBlock: React.FC<Props> = ({
           <span className="h-2.5 w-2.5 rounded-full bg-green-500/70" />
         </div>
       </div>
-      <textarea
-        className="h-[300px] w-full resize-none bg-transparent p-4 font-mono text-sm leading-relaxed text-foreground placeholder:text-muted-foreground focus:outline-none"
+      <Textarea
+        className="h-[300px] min-h-0 resize-none border-0 bg-transparent p-4 font-mono text-sm leading-relaxed shadow-none focus:border-0 focus:ring-0"
         value={text}
         onChange={(e) => onChange(e.target.value)}
         readOnly={!editable}

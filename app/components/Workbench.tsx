@@ -3,14 +3,17 @@
 import { useState } from "react";
 import { LuDownload, LuFileCode2, LuFolderPlus, LuLoader2, LuSparkles } from "react-icons/lu";
 import { toast } from "sonner";
-import { languages } from "../lib/languages";
 import type { GroqModel } from "../types/types";
 import type { ProjectTemplate } from "../types/workbench";
 import { CodeBlock } from "./CodeBlock";
+import { LanguageSelect } from "./LanguageSelect";
 import { Button } from "./ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "./ui/card";
+import { Input } from "./ui/input";
+import { Label } from "./ui/label";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "./ui/select";
+import { Textarea } from "./ui/textarea";
 
-const fieldClass = "w-full rounded-xl border border-input bg-background/95 px-3 py-2 text-sm text-foreground shadow-inner shadow-black/10 transition focus:border-primary/70 focus:outline-none focus:ring-1 focus:ring-primary/30";
 const topics = ["Hello world", "Variables and types", "Conditional logic", "Loops and iteration", "Functions", "Working with collections", "Error handling", "Reading and writing files", "Custom task"];
 
 export async function requestWorkbench(body: object) {
@@ -132,10 +135,10 @@ export function SnippetGenerator({ model, onUseSnippet }: { model: GroqModel; on
     <CardHeader className="relative space-y-2"><div className="flex items-center gap-3"><span className="flex h-10 w-10 items-center justify-center rounded-xl border border-emerald-400/30 bg-emerald-400/10 text-emerald-400 shadow-lg shadow-emerald-500/10"><LuFileCode2 size={18} /></span><div><CardTitle>Common Snippet Generator</CardTitle><p className="mt-0.5 text-[10px] font-semibold uppercase tracking-[0.18em] text-emerald-400/80">Quick-build workspace</p></div></div><CardDescription>Generate a focused, idiomatic example, then send it directly to Code Shifter.</CardDescription></CardHeader>
     <CardContent className="relative space-y-4">
       <div className="grid gap-4 sm:grid-cols-2">
-        <label className="space-y-1 text-xs"><span>Programming language or technology</span><select className={fieldClass} value={language} disabled={pending} onChange={(event) => setLanguage(event.target.value)}>{languages.map((item) => <option key={item} value={item}>{item}</option>)}</select></label>
-        <label className="space-y-1 text-xs"><span>Common task</span><select className={fieldClass} value={topic} disabled={pending} onChange={(event) => setTopic(event.target.value)}>{topics.map((item) => <option key={item} value={item}>{item}</option>)}</select></label>
+        <LanguageSelect label="Programming language or technology" language={language} disabled={pending} includeNaturalLanguage={false} onChange={setLanguage} />
+        <div className="space-y-1"><Label>Common task</Label><Select value={topic} disabled={pending} onValueChange={setTopic}><SelectTrigger><SelectValue /></SelectTrigger><SelectContent>{topics.map((item) => <SelectItem key={item} value={item}>{item}</SelectItem>)}</SelectContent></Select></div>
       </div>
-      {topic === "Custom task" && <label className="block max-w-2xl space-y-1 text-xs"><span>Describe the snippet</span><input className={fieldClass} maxLength={500} value={customTopic} disabled={pending} onChange={(event) => setCustomTopic(event.target.value)} /></label>}
+      {topic === "Custom task" && <div className="block max-w-2xl space-y-1"><Label htmlFor="snippet-task">Describe the snippet</Label><Input id="snippet-task" maxLength={500} value={customTopic} disabled={pending} onChange={(event) => setCustomTopic(event.target.value)} /></div>}
       <Button type="button" disabled={pending} onClick={generate} className="min-w-44 rounded-xl shadow-md shadow-primary/20">
         {pending ? <><LuLoader2 className="animate-spin" /> Generating snippet...</> : <><LuSparkles /> Generate snippet</>}
       </Button>
@@ -190,8 +193,8 @@ export function ProjectStarter({ model, onUseProjectFile }: { model: GroqModel; 
     <div className="pointer-events-none absolute bottom-0 right-8 h-32 w-32 rounded-full bg-fuchsia-400/10 blur-3xl" />
     <CardHeader className="relative space-y-2"><div className="flex items-center gap-3"><span className="flex h-10 w-10 items-center justify-center rounded-xl border border-violet-400/30 bg-violet-400/10 text-violet-400 shadow-lg shadow-violet-500/10"><LuFolderPlus size={18} /></span><div><CardTitle>Project Starter</CardTitle><p className="mt-0.5 text-[10px] font-semibold uppercase tracking-[0.18em] text-violet-400/80">Foundation workspace</p></div></div><CardDescription>Generate a small project foundation and move any generated file into Code Shifter when you want to adapt it.</CardDescription></CardHeader>
     <CardContent className="relative space-y-4">
-      <label className="block max-w-sm space-y-1 text-xs"><span>Programming language or technology</span><select className={fieldClass} value={language} disabled={pending} onChange={(event) => setLanguage(event.target.value)}>{languages.map((item) => <option key={item} value={item}>{item}</option>)}</select></label>
-      <label className="block max-w-2xl space-y-1 text-xs"><span>Describe your starter project</span><textarea className={`${fieldClass} min-h-24`} maxLength={500} value={project} disabled={pending} onChange={(event) => setProject(event.target.value)} /></label>
+      <div className="max-w-sm"><LanguageSelect label="Programming language or technology" language={language} disabled={pending} includeNaturalLanguage={false} onChange={setLanguage} /></div>
+      <div className="block max-w-2xl space-y-1"><Label htmlFor="project-description">Describe your starter project</Label><Textarea id="project-description" className="min-h-24" maxLength={500} value={project} disabled={pending} onChange={(event) => setProject(event.target.value)} /></div>
       <Button type="button" disabled={pending} onClick={generate} className="min-w-44 rounded-xl shadow-md shadow-primary/20">
         {pending ? <><LuLoader2 className="animate-spin" /> Building project...</> : <><LuSparkles /> Generate project</>}
       </Button>

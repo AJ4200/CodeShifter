@@ -6,8 +6,12 @@ import { toast } from "sonner";
 import type { GroqModel } from "../types/types";
 import type { ConversationMessage } from "../types/workbench";
 import { requestWorkbench } from "./Workbench";
+import { MarkdownContent } from "./MarkdownContent";
 import { Button } from "./ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "./ui/card";
+import { Label } from "./ui/label";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "./ui/select";
+import { Textarea } from "./ui/textarea";
 
 interface Source {
   code: string;
@@ -74,22 +78,19 @@ export function CodeExplainer({ input, output, model }: { input: Source; output:
       </CardHeader>
       <CardContent className="relative space-y-4">
         <div className="flex flex-wrap items-end gap-3">
-          <label className="space-y-1 text-xs">
-            <span className="block">Code to explain</span>
-            <select className="rounded-xl border border-input bg-background/95 px-3 py-2 text-sm shadow-inner shadow-black/10 transition focus:border-primary/70 focus:outline-none focus:ring-1 focus:ring-primary/30" value={sourceChoice} disabled={pending || source !== null} onChange={(event) => setSourceChoice(event.target.value as "input" | "output")}>
-              <option value="input">Code Shifter input</option>
-              <option value="output">Code Shifter output</option>
-            </select>
-          </label>
+          <div className="min-w-52 space-y-1">
+            <Label>Code to explain</Label>
+            <Select value={sourceChoice} disabled={pending || source !== null} onValueChange={(value) => setSourceChoice(value as "input" | "output")}><SelectTrigger><SelectValue /></SelectTrigger><SelectContent><SelectItem value="input">Code Shifter input</SelectItem><SelectItem value="output">Code Shifter output</SelectItem></SelectContent></Select>
+          </div>
           {source ? <Button type="button" variant="outline" className="rounded-xl" disabled={pending} onClick={reset}><LuRefreshCw /> New explanation</Button> : <Button type="button" className="min-w-40 rounded-xl shadow-md shadow-primary/20" disabled={pending} onClick={() => ask(true)}>{pending ? <><LuLoader2 className="animate-spin" /> Explaining...</> : <><LuMessageSquare /> Explain code</>}</Button>}
         </div>
         {source && <>
           <div className="space-y-3 rounded-2xl border border-sky-400/20 bg-sky-500/[0.04] p-4 text-sm shadow-inner shadow-sky-500/5" aria-live="polite">
             <p className="text-xs text-muted-foreground">Explaining {source.language} from {sourceChoice === "input" ? "Code Shifter input" : "Code Shifter output"}</p>
-            <div><p className="font-semibold">Explanation</p><p className="whitespace-pre-wrap">{initialAnswer}</p></div>
-            {messages.map((message, index) => <div key={index}><p className="font-semibold">{message.role === "user" ? "You" : "CodeShifter"}</p><p className="whitespace-pre-wrap">{message.content}</p></div>)}
+            <div><p className="mb-2 font-semibold text-foreground">Explanation</p><MarkdownContent content={initialAnswer} /></div>
+            {messages.map((message, index) => <div key={index}><p className="mb-2 font-semibold text-foreground">{message.role === "user" ? "You" : "CodeShifter"}</p>{message.role === "assistant" ? <MarkdownContent content={message.content} /> : <p className="whitespace-pre-wrap text-muted-foreground">{message.content}</p>}</div>)}
           </div>
-          <label className="block space-y-1 text-xs"><span>Follow-up question</span><textarea className="min-h-20 w-full rounded-md border border-input bg-background px-3 py-2 text-sm" maxLength={4000} value={question} disabled={pending || messages.length >= 20} onChange={(event) => setQuestion(event.target.value)} /></label>
+          <div className="block space-y-1"><Label htmlFor="explanation-question">Follow-up question</Label><Textarea id="explanation-question" maxLength={4000} value={question} disabled={pending || messages.length >= 20} onChange={(event) => setQuestion(event.target.value)} /></div>
           <div className="flex flex-wrap items-center gap-2"><Button type="button" className="rounded-xl" disabled={pending || !question.trim() || messages.length >= 20} onClick={() => ask(false)}>{pending ? <><LuLoader2 className="animate-spin" /> Thinking...</> : <><LuMessageSquare /> Send question</>}</Button>{messages.length >= 20 && <span className="text-xs text-muted-foreground">Conversation limit reached. Start a new explanation to continue.</span>}</div>
         </>}
       </CardContent>
