@@ -14,6 +14,7 @@ import { requestWorkbenchStream } from "./Workbench";
 import { CodeBlock } from "./CodeBlock";
 import { LanguageSelect } from "./LanguageSelect";
 import { MarkdownContent } from "./MarkdownContent";
+import { PrivacyNotice } from "./PrivacyNotice";
 import { Button } from "./ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "./ui/card";
 import { Label } from "./ui/label";
@@ -276,6 +277,7 @@ export function CodeExplainer({ input, output, model }: { input: Source; output:
           {pending && <Button type="button" variant="outline" onClick={() => requestRef.current?.abort()}>Cancel</Button>}
           {!pending && requestError && <Button type="button" variant="outline" onClick={() => ask(retryInitial.current)}>Retry</Button>}
         </div>
+        <PrivacyNotice localDetection />
         {!source && pending && streamedAnswer && (
           <div className="rounded-2xl border border-sky-400/20 bg-sky-500/[0.04] p-4 text-sm" aria-live="polite">
             <p className="mb-2 text-xs font-semibold text-sky-400">Streaming explanation...</p>

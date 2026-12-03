@@ -26,6 +26,7 @@ import Header from "./components/Header";
 import LogoMark from "./components/LogoMark";
 import { LanguageSelect } from "./components/LanguageSelect";
 import { ModelSelect } from "./components/ModelSelect";
+import { PrivacyNotice } from "./components/PrivacyNotice";
 import { TextBlock } from "./components/TextBlock";
 import { ThemedToaster } from "./components/ThemedToaster";
 import { ProjectStarter, SnippetGenerator } from "./components/Workbench";
@@ -482,6 +483,7 @@ export default function HomePage() {
               ) : (
                 <CodeBlock
                   code={inputCode}
+                  language={inputLanguage}
                   editable={!loading}
                   onChange={(value) => {
                     setInputCode(value);
@@ -537,7 +539,7 @@ export default function HomePage() {
               {outputLanguage === "Natural Language" ? (
                 <TextBlock text={visibleOutput} />
               ) : (
-                <CodeBlock code={visibleOutput} />
+                <CodeBlock code={visibleOutput} language={outputLanguage} showValidation={!loading} />
               )}
             </CardContent>
           </Card>
@@ -555,6 +557,7 @@ export default function HomePage() {
                 <p className="text-xs text-muted-foreground">
                   Send the request and copy the output instantly.
                 </p>
+                <PrivacyNotice className="mt-2 max-w-md" />
               </div>
             </div>
 

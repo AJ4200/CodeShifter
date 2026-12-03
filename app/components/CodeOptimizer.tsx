@@ -18,6 +18,7 @@ import {
 import type { GroqModel } from "../types/types";
 import { CodeBlock } from "./CodeBlock";
 import { LanguageSelect } from "./LanguageSelect";
+import { PrivacyNotice } from "./PrivacyNotice";
 import { Button } from "./ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "./ui/card";
 import { Label } from "./ui/label";
@@ -338,6 +339,7 @@ export function CodeOptimizer({
             </div>
           </div>
         </div>
+        <PrivacyNotice localDetection />
         <Button
           type="button"
           className="min-w-44 rounded-xl border border-amber-400/50 bg-transparent text-amber-400 shadow-none hover:border-amber-400 hover:bg-amber-400/10 hover:text-amber-300"
@@ -454,7 +456,7 @@ export function CodeOptimizer({
                 <h3 className="text-sm font-semibold">Optimized code</h3>
                 <span className="text-xs font-medium text-amber-400">{language}</span>
               </div>
-              <CodeBlock code={reviewedCode} language={language} />
+              <CodeBlock code={reviewedCode} language={language} showValidation />
               <Button
                 type="button"
                 variant="outline"

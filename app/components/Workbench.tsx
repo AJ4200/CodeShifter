@@ -11,6 +11,7 @@ import type { GroqModel } from "../types/types";
 import { isProjectTemplate, type ProjectTemplate } from "../types/workbench";
 import { CodeBlock } from "./CodeBlock";
 import { LanguageSelect } from "./LanguageSelect";
+import { PrivacyNotice } from "./PrivacyNotice";
 import { Button } from "./ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "./ui/card";
 import { Input } from "./ui/input";
@@ -209,12 +210,13 @@ export function SnippetGenerator({ model, onUseSnippet }: { model: GroqModel; on
         <div className="space-y-1"><Label>Common task</Label><Select value={topic} disabled={pending} onValueChange={setTopic}><SelectTrigger><SelectValue /></SelectTrigger><SelectContent>{topics.map((item) => <SelectItem key={item} value={item}>{item}</SelectItem>)}</SelectContent></Select></div>
       </div>
       {topic === "Custom task" && <div className="block max-w-2xl space-y-1"><Label htmlFor="snippet-task">Describe the snippet</Label><Input id="snippet-task" maxLength={500} value={customTopic} disabled={pending} onChange={(event) => setCustomTopic(event.target.value)} /></div>}
+      <PrivacyNotice />
       <Button type="button" aria-keyshortcuts="Control+Enter Meta+Enter" title="Generate snippet (Ctrl/Cmd+Enter)" disabled={pending} onClick={generate} className="min-w-44 rounded-xl border border-emerald-400/50 bg-transparent text-emerald-400 shadow-none hover:border-emerald-400 hover:bg-emerald-400/10 hover:text-emerald-300">
         {pending ? <><LuLoader2 className="animate-spin" /> Generating snippet...</> : <><LuSparkles /> Generate snippet</>}
       </Button>
       {pending && <div className="flex items-center gap-2"><span className="text-xs text-muted-foreground">Streaming snippet...</span><Button type="button" variant="outline" size="sm" onClick={() => requestRef.current?.abort()}>Cancel</Button></div>}
       {!pending && generationError && <Button type="button" variant="outline" onClick={generate}>Retry</Button>}
-      {(snippetPreview || snippet) && <div className="space-y-3 rounded-2xl border border-emerald-400/20 bg-emerald-500/[0.04] p-3 sm:p-4"><p className="text-xs font-medium text-emerald-400">{language} snippet {pending ? "streaming" : "ready"}</p><CodeBlock code={snippet || snippetPreview} />{snippet && <Button type="button" variant="outline" className="rounded-xl border-emerald-400/50 bg-transparent text-emerald-400 hover:border-emerald-400 hover:bg-emerald-400/10 hover:text-emerald-300" onClick={() => onUseSnippet(language, snippet)}>Use in Code Shifter</Button>}</div>}
+      {(snippetPreview || snippet) && <div className="space-y-3 rounded-2xl border border-emerald-400/20 bg-emerald-500/[0.04] p-3 sm:p-4"><p className="text-xs font-medium text-emerald-400">{language} snippet {pending ? "streaming" : "ready"}</p><CodeBlock code={snippet || snippetPreview} language={language} showValidation={!pending} />{snippet && <Button type="button" variant="outline" className="rounded-xl border-emerald-400/50 bg-transparent text-emerald-400 hover:border-emerald-400 hover:bg-emerald-400/10 hover:text-emerald-300" onClick={() => onUseSnippet(language, snippet)}>Use in Code Shifter</Button>}</div>}
     </CardContent>
   </Card>;
 }
@@ -317,6 +319,7 @@ export function ProjectStarter({ model, onUseProjectFile }: { model: GroqModel; 
     <CardContent className="relative space-y-4">
       <div className="max-w-sm"><LanguageSelect label="Programming language or technology" language={language} disabled={pending} includeNaturalLanguage={false} onChange={setLanguage} /></div>
       <div className="block max-w-2xl space-y-1"><Label htmlFor="project-description">Describe your starter project</Label><Textarea id="project-description" className="min-h-24" maxLength={500} value={project} disabled={pending} onChange={(event) => setProject(event.target.value)} /></div>
+      <PrivacyNotice />
       <Button type="button" aria-keyshortcuts="Control+Enter Meta+Enter" title="Generate project (Ctrl/Cmd+Enter)" disabled={pending} onClick={generate} className="min-w-44 rounded-xl border border-violet-400/50 bg-transparent text-violet-400 shadow-none hover:border-violet-400 hover:bg-violet-400/10 hover:text-violet-300">
         {pending ? <><LuLoader2 className="animate-spin" /> Building project...</> : <><LuSparkles /> Generate project</>}
       </Button>

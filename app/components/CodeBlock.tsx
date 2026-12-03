@@ -10,13 +10,16 @@ import {
   LuCheck,
   LuCopy,
   LuExternalLink,
+  LuDownload,
   LuMaximize2,
   LuMinimize,
   LuPanelTopOpen,
   LuX,
 } from "react-icons/lu";
 import { copyToClipboard } from "../utils/copy";
+import { toast } from "sonner";
 import { codeSyntax } from "../lib/code-syntax";
+import { codeFileExtension, validateCodeOutput } from "../lib/code-validation";
 import { useAppTheme } from "../lib/use-app-theme";
 import { cn } from "@/lib/utils";
 import { Button } from "./ui/button";
@@ -27,6 +30,8 @@ interface Props {
   onChange?: (value: string) => void;
   language?: string;
   onPaste?: (value: string) => void;
+  showValidation?: boolean;
+  maxLength?: number;
 }
 
 export const CodeBlock: FC<Props> = ({
@@ -35,6 +40,8 @@ export const CodeBlock: FC<Props> = ({
   onChange = () => {},
   language,
   onPaste,
+  showValidation = false,
+  maxLength = 12000,
 }) => {
   const theme = useAppTheme();
   const [copyState, setCopyState] = useState<"idle" | "success" | "error">(
@@ -60,6 +67,7 @@ export const CodeBlock: FC<Props> = ({
     height: number;
   } | null>(null);
   const hasPhpTags = language === "PHP" && code.includes("<?");
+  const validation = useMemo(() => validateCodeOutput(code), [code]);
   const extensions = useMemo(
     () => language === undefined ? [StreamLanguage.define(go)] : codeSyntax(language, hasPhpTags),
     [language, hasPhpTags],
@@ -106,6 +114,15 @@ export const CodeBlock: FC<Props> = ({
   const handleCopy = async () => {
     const ok = await copyToClipboard(code);
     setCopyState(ok ? "success" : "error");
+  };
+
+  const handleDownload = () => {
+    const url = URL.createObjectURL(new Blob([code], { type: "text/plain;charset=utf-8" }));
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = `codeshifter-code.${codeFileExtension(language)}`;
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
   };
 
   const detach = (fullScreen = false) => {
@@ -293,6 +310,19 @@ export const CodeBlock: FC<Props> = ({
               </>
             )}
           </Button>
+          <Button
+            type="button"
+            onClick={handleDownload}
+            disabled={!code.trim()}
+            aria-label="Download code"
+            title="Download code"
+            variant="ghost"
+            size="sm"
+            className="h-8 px-2 text-xs text-muted-foreground"
+          >
+            <LuDownload size={12} />
+            Download
+          </Button>
         </div>
       </div>
       <div className="min-h-0 flex-1">
@@ -303,6 +333,10 @@ export const CodeBlock: FC<Props> = ({
           aria-label="Code editor"
           theme={theme === "dark" ? tokyoNight : "light"}
           onChange={(value, update) => {
+            if (editable && value.length > maxLength) {
+              toast.error(`Code is limited to ${maxLength.toLocaleString()} characters.`);
+              return;
+            }
             onChange(value);
             if (update.transactions.some((transaction) => transaction.isUserEvent("input.paste"))) {
               onPaste?.(value);
@@ -313,6 +347,20 @@ export const CodeBlock: FC<Props> = ({
           style={{ fontSize: "13px" }}
         />
       </div>
+      {(editable || showValidation) && (
+        <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border/60 bg-muted/20 px-3 py-1.5 text-[10px]">
+          {editable ? (
+            <span className={cn(code.length >= maxLength ? "text-destructive" : "text-muted-foreground")}>
+              {code.length.toLocaleString()} / {maxLength.toLocaleString()} characters
+            </span>
+          ) : (
+            <span className={validation.passed ? "text-emerald-400" : "text-amber-400"} title="This is a basic text check, not compilation or testing.">
+              {validation.passed ? "Basic checks passed" : validation.message}
+            </span>
+          )}
+          {showValidation && <span className="text-muted-foreground">Review, compile, and test before use</span>}
+        </div>
+      )}
       {detached && !maximized && (
         <div
           onPointerDown={startResizing}
