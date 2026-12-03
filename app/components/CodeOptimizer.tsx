@@ -7,6 +7,7 @@ import { applyDiffDecisions, createCodeDiff, getReviewWarnings } from "../lib/co
 import { languages } from "../lib/languages";
 import { isStoredString, recordWorkspaceHistory, usePersistentState } from "../lib/workspace-history";
 import { postTextStream } from "../lib/text-stream";
+import { useActionShortcut } from "../lib/keyboard";
 import {
   isOptimizationResult,
   optimizationGoals,
@@ -218,6 +219,10 @@ export function CodeOptimizer({
     }
   }
 
+  useActionShortcut(() => {
+    if (!pending) void optimize();
+  });
+
   return (
     <Card id="optimizer" className="relative overflow-hidden border-amber-400/20 bg-card/85 shadow-xl shadow-amber-950/20 backdrop-blur">
       <div className="pointer-events-none absolute -right-16 top-0 h-52 w-52 rounded-full bg-amber-400/15 blur-3xl" />
@@ -272,6 +277,8 @@ export function CodeOptimizer({
             />
             <Button
               type="button"
+              aria-keyshortcuts="Control+Enter Meta+Enter"
+              title="Optimize code (Ctrl/Cmd+Enter)"
               variant="outline"
               className="w-full rounded-xl border-amber-400/50 bg-transparent text-amber-400 hover:border-amber-400 hover:bg-amber-400/10 hover:text-amber-300"
               disabled={pending || detecting || !code.trim() || code.length > 12000}

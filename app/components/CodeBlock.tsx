@@ -67,9 +67,12 @@ export const CodeBlock: FC<Props> = ({
   useEffect(() => {
     if (!detached) return;
     const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape" && maximized) {
-        event.preventDefault();
-        setMaximized(false);
+      if (event.key !== "Escape" || document.querySelector("dialog[open]")) return;
+      event.preventDefault();
+      if (maximized) setMaximized(false);
+      else {
+        drag.current = null;
+        setDetached(false);
       }
     };
     window.addEventListener("keydown", handleKeyDown);
@@ -174,7 +177,7 @@ export const CodeBlock: FC<Props> = ({
             disabled={!detached}
             aria-label="Dock editor back in its card"
             title={detached ? "Dock editor" : "Editor is docked"}
-            className="flex h-7 w-7 items-center justify-center rounded-full disabled:cursor-default"
+            className="flex h-7 w-7 items-center justify-center rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-default"
           >
             <span className={cn("flex h-5 w-5 items-center justify-center rounded-full bg-red-500/75 text-red-950 transition", detached && "hover:bg-red-400")}>
               <LuPanelTopOpen size={11} aria-hidden="true" />
@@ -186,7 +189,7 @@ export const CodeBlock: FC<Props> = ({
             disabled={detached}
             aria-label="Detach editor from its card"
             title={detached ? "Editor is detached" : "Detach editor"}
-            className="flex h-7 w-7 items-center justify-center rounded-full disabled:cursor-default"
+            className="flex h-7 w-7 items-center justify-center rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-default"
           >
             <span className={cn("flex h-5 w-5 items-center justify-center rounded-full bg-yellow-500/75 text-yellow-950 transition", !detached && "hover:bg-yellow-400")}>
               <LuExternalLink size={11} aria-hidden="true" />
@@ -200,7 +203,7 @@ export const CodeBlock: FC<Props> = ({
             }}
             aria-label={maximized ? "Minimize editor full screen" : "Open editor full screen"}
             title={maximized ? "Minimize full screen (Esc)" : "Full screen"}
-            className="flex h-7 w-7 items-center justify-center rounded-full"
+            className="flex h-7 w-7 items-center justify-center rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           >
             <span className="flex h-5 w-5 items-center justify-center rounded-full bg-green-500/75 text-green-950 transition hover:bg-green-400">
               {maximized ? <LuMinimize size={12} aria-hidden="true" /> : <LuMaximize2 size={11} aria-hidden="true" />}

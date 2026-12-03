@@ -6,6 +6,7 @@ import { toast } from "sonner";
 import { codeSyntax } from "../lib/code-syntax";
 import { languages } from "../lib/languages";
 import { isStoredString, recordWorkspaceHistory, usePersistentState } from "../lib/workspace-history";
+import { useActionShortcut } from "../lib/keyboard";
 import type { GroqModel } from "../types/types";
 import type { ConversationMessage } from "../types/workbench";
 import { requestWorkbenchStream } from "./Workbench";
@@ -234,6 +235,15 @@ export function CodeExplainer({ input, output, model }: { input: Source; output:
     }
   }
 
+  useActionShortcut(() => {
+    if (pending) return;
+    if (source) {
+      if (question.trim()) void ask(false);
+    } else {
+      void ask(true);
+    }
+  });
+
   function reset() {
     setSource(null);
     setInitialAnswer("");
@@ -262,7 +272,7 @@ export function CodeExplainer({ input, output, model }: { input: Source; output:
               }
             }}><SelectTrigger><SelectValue /></SelectTrigger><SelectContent><SelectItem value="manual">Explainer editor</SelectItem><SelectItem value="input">Code Shifter input</SelectItem><SelectItem value="output">Code Shifter output</SelectItem></SelectContent></Select>
           </div>
-          {source ? <Button type="button" variant="outline" className="rounded-xl border-sky-400/50 bg-transparent text-sky-400 hover:border-sky-400 hover:bg-sky-400/10 hover:text-sky-300" disabled={pending} onClick={reset}><LuRefreshCw /> New explanation</Button> : <Button type="button" className="min-w-40 rounded-xl border border-sky-400/50 bg-transparent text-sky-400 shadow-none hover:border-sky-400 hover:bg-sky-400/10 hover:text-sky-300" disabled={pending || (sourceChoice === "manual" && (detecting || !manualLanguage || !manualCode.trim() || manualCode.length > 12000))} onClick={() => ask(true)}>{pending ? <><LuLoader2 className="animate-spin" /> Explaining...</> : <><LuMessageSquare /> Explain code</>}</Button>}
+          {source ? <Button type="button" variant="outline" className="rounded-xl border-sky-400/50 bg-transparent text-sky-400 hover:border-sky-400 hover:bg-sky-400/10 hover:text-sky-300" disabled={pending} onClick={reset}><LuRefreshCw /> New explanation</Button> : <Button type="button" aria-keyshortcuts="Control+Enter Meta+Enter" title="Explain code (Ctrl/Cmd+Enter)" className="min-w-40 rounded-xl border border-sky-400/50 bg-transparent text-sky-400 shadow-none hover:border-sky-400 hover:bg-sky-400/10 hover:text-sky-300" disabled={pending || (sourceChoice === "manual" && (detecting || !manualLanguage || !manualCode.trim() || manualCode.length > 12000))} onClick={() => ask(true)}>{pending ? <><LuLoader2 className="animate-spin" /> Explaining...</> : <><LuMessageSquare /> Explain code</>}</Button>}
           {pending && <Button type="button" variant="outline" onClick={() => requestRef.current?.abort()}>Cancel</Button>}
           {!pending && requestError && <Button type="button" variant="outline" onClick={() => ask(retryInitial.current)}>Retry</Button>}
         </div>
@@ -309,7 +319,7 @@ export function CodeExplainer({ input, output, model }: { input: Source; output:
             )}
           </div>
           <div className="block space-y-1"><Label htmlFor="explanation-question">Follow-up question</Label><Textarea id="explanation-question" maxLength={4000} value={question} disabled={pending || messages.length >= 20} onChange={(event) => setQuestion(event.target.value)} /></div>
-          <div className="flex flex-wrap items-center gap-2"><Button type="button" className="rounded-xl border border-sky-400/50 bg-transparent text-sky-400 shadow-none hover:border-sky-400 hover:bg-sky-400/10 hover:text-sky-300" disabled={pending || !question.trim() || messages.length >= 20} onClick={() => ask(false)}>{pending ? <><LuLoader2 className="animate-spin" /> Thinking...</> : <><LuMessageSquare /> Send question</>}</Button>{messages.length >= 20 && <span className="text-xs text-muted-foreground">Conversation limit reached. Start a new explanation to continue.</span>}</div>
+          <div className="flex flex-wrap items-center gap-2"><Button type="button" aria-keyshortcuts="Control+Enter Meta+Enter" title="Send question (Ctrl/Cmd+Enter)" className="rounded-xl border border-sky-400/50 bg-transparent text-sky-400 shadow-none hover:border-sky-400 hover:bg-sky-400/10 hover:text-sky-300" disabled={pending || !question.trim() || messages.length >= 20} onClick={() => ask(false)}>{pending ? <><LuLoader2 className="animate-spin" /> Thinking...</> : <><LuMessageSquare /> Send question</>}</Button>{messages.length >= 20 && <span className="text-xs text-muted-foreground">Conversation limit reached. Start a new explanation to continue.</span>}</div>
         </>}
       </CardContent>
     </Card>

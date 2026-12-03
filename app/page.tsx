@@ -51,6 +51,7 @@ import {
   usePersistentState,
 } from "./lib/workspace-history";
 import { postTextStream } from "./lib/text-stream";
+import { useActionShortcut } from "./lib/keyboard";
 
 type Mode = "code" | "natural";
 type Feature = "shifter" | "explain" | "optimizer" | "snippets" | "projects";
@@ -87,6 +88,7 @@ export default function HomePage() {
   const [didCopy, setDidCopy] = useState<boolean>(false);
   const [showSplash, setShowSplash] = useState<boolean>(true);
   const [activeFeature, setActiveFeature] = usePersistentState<Feature>("active-feature", "shifter", isFeature);
+  const featureTabs = useRef<HTMLButtonElement[]>([]);
 
   useEffect(() => {
     const t = setTimeout(() => setShowSplash(false), 900);
@@ -94,6 +96,21 @@ export default function HomePage() {
   }, []);
 
   useEffect(() => () => translationRequest.current?.abort(), []);
+
+  useEffect(() => {
+    const switchFeature = (event: KeyboardEvent) => {
+      if (!event.altKey || event.ctrlKey || event.metaKey || event.repeat) return;
+      if (document.querySelector("dialog[open]")) return;
+      const index = Number(event.code.replace("Digit", ""));
+      if (!Number.isInteger(index) || index < 1 || index > features.length) return;
+      event.preventDefault();
+      const feature = features[index - 1].id;
+      setActiveFeature(feature);
+      requestAnimationFrame(() => featureTabs.current[index - 1]?.focus());
+    };
+    window.addEventListener("keydown", switchFeature);
+    return () => window.removeEventListener("keydown", switchFeature);
+  }, [setActiveFeature]);
 
   const canTranslate = useMemo(() => {
     if (loading) return false;
@@ -205,6 +222,10 @@ export default function HomePage() {
     }
   };
 
+  useActionShortcut(() => {
+    if (canTranslate) void handleTranslate();
+  }, activeFeature === "shifter");
+
   const statusMessage = loading
     ? "Groq is shifting at top speed..."
     : !inputCode.trim()
@@ -303,7 +324,28 @@ export default function HomePage() {
           <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_top_right,hsl(var(--primary)/0.12),transparent_45%)]" />
           <div className="relative flex flex-col gap-3 xl:flex-row xl:items-center xl:justify-between">
             <div className="grid w-full grid-cols-2 gap-1 rounded-2xl border border-border/60 bg-muted/50 p-1.5 sm:grid-cols-5 xl:max-w-4xl" role="tablist" aria-label="CodeShifter features">
-              {features.map(({ id, label, description, icon: Icon }) => <button key={id} type="button" role="tab" aria-selected={activeFeature === id} onClick={() => setActiveFeature(id)} className={cn("group flex min-h-15 items-center gap-2 rounded-xl px-2.5 py-2 text-left transition-all duration-200", activeFeature === id ? "bg-primary text-primary-foreground shadow-lg shadow-primary/25 ring-1 ring-primary/70" : "text-muted-foreground hover:bg-background/80 hover:text-foreground")}>
+              {features.map(({ id, label, description, icon: Icon }, index) => <button
+                key={id}
+                ref={(element) => { if (element) featureTabs.current[index] = element; }}
+                type="button"
+                role="tab"
+                tabIndex={activeFeature === id ? 0 : -1}
+                aria-selected={activeFeature === id}
+                aria-keyshortcuts={`Alt+${index + 1}`}
+                title={`${label} (Alt+${index + 1})`}
+                onClick={() => setActiveFeature(id)}
+                onKeyDown={(event) => {
+                  let nextIndex = index;
+                  if (event.key === "ArrowRight") nextIndex = (index + 1) % features.length;
+                  else if (event.key === "ArrowLeft") nextIndex = (index - 1 + features.length) % features.length;
+                  else if (event.key === "Home") nextIndex = 0;
+                  else if (event.key === "End") nextIndex = features.length - 1;
+                  else return;
+                  event.preventDefault();
+                  setActiveFeature(features[nextIndex].id);
+                  featureTabs.current[nextIndex]?.focus();
+                }}
+                className={cn("group flex min-h-15 items-center gap-2 rounded-xl px-2.5 py-2 text-left transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring", activeFeature === id ? "bg-primary text-primary-foreground shadow-lg shadow-primary/25 ring-1 ring-primary/70" : "text-muted-foreground hover:bg-background/80 hover:text-foreground")}>
                 <span className={cn("flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border", activeFeature === id ? "border-primary-foreground/25 bg-primary-foreground/10" : "border-border/60 bg-background/50 group-hover:border-primary/30")}><Icon size={16} /></span>
                 <span className="min-w-0"><span className="block truncate text-xs font-semibold sm:text-sm">{label}</span><span className={cn("hidden truncate text-[10px] sm:block", activeFeature === id ? "text-primary-foreground/75" : "text-muted-foreground")}>{description}</span></span>
               </button>)}
@@ -521,6 +563,8 @@ export default function HomePage() {
                 <Button
                   onClick={handleTranslate}
                   disabled={!canTranslate}
+                  aria-keyshortcuts="Control+Enter Meta+Enter"
+                  title="Shift code (Ctrl/Cmd+Enter)"
                   size="lg"
                   className="relative min-w-[200px] rounded-xl bg-primary text-base text-primary-foreground shadow-lg shadow-primary/30 ring-1 ring-primary/60 hover:shadow-primary/40"
                 >
