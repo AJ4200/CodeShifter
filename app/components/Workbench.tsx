@@ -3,8 +3,10 @@
 import { useState } from "react";
 import { LuDownload, LuFileCode2, LuFolderPlus, LuLoader2, LuSparkles } from "react-icons/lu";
 import { toast } from "sonner";
+import { languages } from "../lib/languages";
+import { isStoredString, usePersistentState } from "../lib/workspace-history";
 import type { GroqModel } from "../types/types";
-import type { ProjectTemplate } from "../types/workbench";
+import { isProjectTemplate, type ProjectTemplate } from "../types/workbench";
 import { CodeBlock } from "./CodeBlock";
 import { LanguageSelect } from "./LanguageSelect";
 import { Button } from "./ui/button";
@@ -107,10 +109,18 @@ function createProjectZip(files: ProjectTemplate["files"]) {
 }
 
 export function SnippetGenerator({ model, onUseSnippet }: { model: GroqModel; onUseSnippet: (language: string, code: string) => void }) {
-  const [language, setLanguage] = useState("JavaScript");
-  const [topic, setTopic] = useState(topics[0]);
-  const [customTopic, setCustomTopic] = useState("");
-  const [snippet, setSnippet] = useState("");
+  const [language, setLanguage] = usePersistentState(
+    "snippets.language",
+    "JavaScript",
+    (value): value is string => typeof value === "string" && languages.some((item) => item === value),
+  );
+  const [topic, setTopic] = usePersistentState(
+    "snippets.topic",
+    topics[0],
+    (value): value is string => typeof value === "string" && topics.includes(value),
+  );
+  const [customTopic, setCustomTopic] = usePersistentState("snippets.custom-topic", "", isStoredString);
+  const [snippet, setSnippet] = usePersistentState("snippets.result", "", isStoredString);
   const [pending, setPending] = useState(false);
 
   async function generate() {
@@ -148,9 +158,17 @@ export function SnippetGenerator({ model, onUseSnippet }: { model: GroqModel; on
 }
 
 export function ProjectStarter({ model, onUseProjectFile }: { model: GroqModel; onUseProjectFile: (language: string, code: string) => void }) {
-  const [language, setLanguage] = useState("JavaScript");
-  const [project, setProject] = useState("A minimal starter project");
-  const [template, setTemplate] = useState<ProjectTemplate | null>(null);
+  const [language, setLanguage] = usePersistentState(
+    "projects.language",
+    "JavaScript",
+    (value): value is string => typeof value === "string" && languages.some((item) => item === value),
+  );
+  const [project, setProject] = usePersistentState("projects.description", "A minimal starter project", isStoredString);
+  const [template, setTemplate] = usePersistentState<ProjectTemplate | null>(
+    "projects.result",
+    null,
+    (value): value is ProjectTemplate | null => value === null || isProjectTemplate(value),
+  );
   const [pending, setPending] = useState(false);
   const [downloading, setDownloading] = useState(false);
 

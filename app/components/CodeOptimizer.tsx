@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { LuArrowRight, LuGauge, LuLoader2, LuSparkles } from "react-icons/lu";
 import { toast } from "sonner";
 import { languages } from "../lib/languages";
+import { isStoredString, usePersistentState } from "../lib/workspace-history";
 import {
   isOptimizationResult,
   optimizationGoals,
@@ -26,11 +27,25 @@ export function CodeOptimizer({
   model: GroqModel;
   onUseOptimized: (language: string, code: string) => void;
 }) {
-  const [code, setCode] = useState("");
-  const [language, setLanguage] = useState("");
-  const [goal, setGoal] = useState<OptimizationGoal>("balanced");
-  const [instructions, setInstructions] = useState("");
-  const [result, setResult] = useState<OptimizationResult | null>(null);
+  const [code, setCode] = usePersistentState("optimizer.code", "", isStoredString);
+  const [language, setLanguage] = usePersistentState(
+    "optimizer.language",
+    "",
+    (value): value is string =>
+      value === "" || (typeof value === "string" && languages.some((item) => item === value)),
+  );
+  const [goal, setGoal] = usePersistentState<OptimizationGoal>(
+    "optimizer.goal",
+    "balanced",
+    (value): value is OptimizationGoal =>
+      optimizationGoals.some((item) => item.value === value),
+  );
+  const [instructions, setInstructions] = usePersistentState("optimizer.instructions", "", isStoredString);
+  const [result, setResult] = usePersistentState<OptimizationResult | null>(
+    "optimizer.result",
+    null,
+    (value): value is OptimizationResult | null => value === null || isOptimizationResult(value),
+  );
   const [detecting, setDetecting] = useState(false);
   const [pending, setPending] = useState(false);
   const [status, setStatus] = useState("Paste code to detect its language, or select one manually.");

@@ -5,6 +5,7 @@ import { LuLoader2, LuMessageSquare, LuRefreshCw } from "react-icons/lu";
 import { toast } from "sonner";
 import { codeSyntax } from "../lib/code-syntax";
 import { languages } from "../lib/languages";
+import { isStoredString, usePersistentState } from "../lib/workspace-history";
 import type { GroqModel } from "../types/types";
 import type { ConversationMessage } from "../types/workbench";
 import { requestWorkbench } from "./Workbench";
@@ -22,18 +23,43 @@ interface Source {
   language: string;
 }
 
+const isSource = (value: unknown): value is Source => {
+  if (typeof value !== "object" || value === null) return false;
+  const source = value as Record<string, unknown>;
+  return (
+    typeof source.code === "string" &&
+    typeof source.language === "string" &&
+    languages.some((language) => language === source.language)
+  );
+};
+
+const isNullableSource = (value: unknown): value is Source | null => value === null || isSource(value);
+const isConversation = (value: unknown): value is ConversationMessage[] =>
+  Array.isArray(value) &&
+  value.every((item) =>
+    typeof item === "object" &&
+    item !== null &&
+    ((item as Record<string, unknown>).role === "user" ||
+      (item as Record<string, unknown>).role === "assistant") &&
+    typeof (item as Record<string, unknown>).content === "string",
+  );
+const isSourceChoice = (value: unknown): value is "manual" | "input" | "output" =>
+  value === "manual" || value === "input" || value === "output";
+const isSavedLanguage = (value: unknown): value is string =>
+  value === "" || (typeof value === "string" && languages.some((language) => language === value));
+
 export function CodeExplainer({ input, output, model }: { input: Source; output: Source; model: GroqModel }) {
-  const [sourceChoice, setSourceChoice] = useState<"manual" | "input" | "output">("manual");
-  const [manualCode, setManualCode] = useState("");
-  const [manualLanguage, setManualLanguage] = useState("");
+  const [sourceChoice, setSourceChoice] = usePersistentState<"manual" | "input" | "output">("explainer.source-choice", "manual", isSourceChoice);
+  const [manualCode, setManualCode] = usePersistentState("explainer.code", "", isStoredString);
+  const [manualLanguage, setManualLanguage] = usePersistentState("explainer.language", "", isSavedLanguage);
   const [detecting, setDetecting] = useState(false);
   const [detectionMessage, setDetectionMessage] = useState("Paste code to detect its language, or select one manually.");
   const detectionRequest = useRef<AbortController | null>(null);
   const explanationRef = useRef<HTMLDivElement | null>(null);
-  const [source, setSource] = useState<Source | null>(null);
-  const [initialAnswer, setInitialAnswer] = useState("");
-  const [messages, setMessages] = useState<ConversationMessage[]>([]);
-  const [question, setQuestion] = useState("");
+  const [source, setSource] = usePersistentState<Source | null>("explainer.source", null, isNullableSource);
+  const [initialAnswer, setInitialAnswer] = usePersistentState("explainer.answer", "", isStoredString);
+  const [messages, setMessages] = usePersistentState<ConversationMessage[]>("explainer.messages", [], isConversation);
+  const [question, setQuestion] = usePersistentState("explainer.question", "", isStoredString);
   const [pending, setPending] = useState(false);
 
   useEffect(() => () => {

@@ -13,6 +13,7 @@ import {
   LuMessageSquare,
   LuShieldCheck,
   LuSparkles,
+  LuTrash2,
   LuWorkflow,
   LuZap,
 } from "react-icons/lu";
@@ -37,9 +38,16 @@ import {
   CardTitle,
 } from "./components/ui/card";
 import { Button } from "./components/ui/button";
-import { GroqModel, TranslateBody } from "./types/types";
+import { GroqModel, isGroqModel, TranslateBody } from "./types/types";
 import { copyToClipboard } from "./utils/copy";
 import { cn } from "@/lib/utils";
+import { languages } from "./lib/languages";
+import {
+  clearSavedWorkspace,
+  isStoredBoolean,
+  isStoredString,
+  usePersistentState,
+} from "./lib/workspace-history";
 
 type Mode = "code" | "natural";
 type Feature = "shifter" | "explain" | "optimizer" | "snippets" | "projects";
@@ -52,18 +60,27 @@ const features: { id: Feature; label: string; description: string; icon: typeof 
   { id: "projects", label: "Project Starter", description: "Scaffold a small project", icon: LuFolderPlus },
 ];
 
+const isMode = (value: unknown): value is Mode => value === "code" || value === "natural";
+const isFeature = (value: unknown): value is Feature =>
+  features.some((feature) => feature.id === value);
+const isSavedModel = (value: unknown): value is GroqModel =>
+  typeof value === "string" && isGroqModel(value);
+const isSavedLanguage = (value: unknown): value is string =>
+  typeof value === "string" &&
+  (value === "Natural Language" || languages.some((language) => language === value));
+
 export default function HomePage() {
-  const [mode, setMode] = useState<Mode>("code");
-  const [inputLanguage, setInputLanguage] = useState<string>("JavaScript");
-  const [outputLanguage, setOutputLanguage] = useState<string>("Python");
-  const [inputCode, setInputCode] = useState<string>("");
-  const [outputCode, setOutputCode] = useState<string>("");
-  const [model, setModel] = useState<GroqModel>("openai/gpt-oss-120b");
+  const [mode, setMode] = usePersistentState<Mode>("shifter.mode", "code", isMode);
+  const [inputLanguage, setInputLanguage] = usePersistentState("shifter.input-language", "JavaScript", isSavedLanguage);
+  const [outputLanguage, setOutputLanguage] = usePersistentState("shifter.output-language", "Python", isSavedLanguage);
+  const [inputCode, setInputCode] = usePersistentState("shifter.input-code", "", isStoredString);
+  const [outputCode, setOutputCode] = usePersistentState("shifter.output-code", "", isStoredString);
+  const [model, setModel] = usePersistentState<GroqModel>("selected-model", "openai/gpt-oss-120b", isSavedModel);
   const [loading, setLoading] = useState<boolean>(false);
-  const [hasTranslated, setHasTranslated] = useState<boolean>(false);
+  const [hasTranslated, setHasTranslated] = usePersistentState("shifter.has-translated", false, isStoredBoolean);
   const [didCopy, setDidCopy] = useState<boolean>(false);
   const [showSplash, setShowSplash] = useState<boolean>(true);
-  const [activeFeature, setActiveFeature] = useState<Feature>("shifter");
+  const [activeFeature, setActiveFeature] = usePersistentState<Feature>("active-feature", "shifter", isFeature);
 
   useEffect(() => {
     const t = setTimeout(() => setShowSplash(false), 900);
@@ -169,6 +186,18 @@ export default function HomePage() {
         ? "Translation complete"
         : "Ready to shift";
 
+  const resetWorkspace = () => {
+    if (!window.confirm("Clear all saved CodeShifter inputs and generated results from this browser?")) {
+        return;
+    }
+    try {
+        clearSavedWorkspace();
+        toast.success("Saved workspace history cleared.");
+    } catch (error) {
+        toast.error(error instanceof Error ? error.message : "Could not clear saved workspace history.");
+    }
+  };
+
   return (
     <div className="relative min-h-screen overflow-hidden bg-background text-foreground">
       <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_top,hsl(var(--primary)/0.22),transparent_55%)]" />
@@ -251,7 +280,20 @@ export default function HomePage() {
                 <span className="min-w-0"><span className="block truncate text-xs font-semibold sm:text-sm">{label}</span><span className={cn("hidden truncate text-[10px] sm:block", activeFeature === id ? "text-primary-foreground/75" : "text-muted-foreground")}>{description}</span></span>
               </button>)}
             </div>
-            <div className="min-w-[220px] xl:w-60"><ModelSelect model={model} onChange={setModel} /></div>
+            <div className="flex items-end gap-2">
+              <div className="min-w-[220px] xl:w-60"><ModelSelect model={model} onChange={setModel} /></div>
+              <Button
+                type="button"
+                variant="outline"
+                size="icon"
+                onClick={resetWorkspace}
+                aria-label="Clear saved workspace history"
+                title="Clear saved workspace history"
+                className="mb-0.5 shrink-0 rounded-md border-border/60 text-muted-foreground hover:border-destructive/50 hover:bg-destructive/10 hover:text-destructive"
+              >
+                <LuTrash2 size={15} />
+              </Button>
+            </div>
           </div>
         </Card>
 
