@@ -368,9 +368,16 @@ export default function HomePage() {
           </Card>
 
           <div className="absolute left-1/2 top-1/2 hidden -translate-x-1/2 -translate-y-1/2 lg:block">
-            <div className="flex h-10 w-10 items-center justify-center rounded-full border border-border/60 bg-background/80 text-primary shadow-lg shadow-black/20">
-              <LuArrowRight size={16} />
-            </div>
+            <button
+              type="button"
+              onClick={handleTranslate}
+              disabled={!canTranslate}
+              aria-label="Shift code"
+              title="Shift code"
+              className="flex h-10 w-10 items-center justify-center rounded-full border border-border/60 bg-background/80 text-primary shadow-lg shadow-black/20 transition hover:border-primary/70 hover:bg-primary/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-40"
+            >
+              {loading ? <LuLoader2 size={16} className="animate-spin" /> : <LuArrowRight size={16} />}
+            </button>
           </div>
 
           <Card className="relative">

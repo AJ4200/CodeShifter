@@ -11,7 +11,7 @@ import {
   LuCopy,
   LuExternalLink,
   LuMaximize2,
-  LuMinimize2,
+  LuMinimize,
   LuPanelTopOpen,
   LuX,
 } from "react-icons/lu";
@@ -81,7 +81,7 @@ export const CodeBlock: FC<Props> = ({
     setCopyState(ok ? "success" : "error");
   };
 
-  const detach = () => {
+  const detach = (fullScreen = false) => {
     const width = Math.min(760, window.innerWidth - 32);
     const height = Math.min(520, window.innerHeight - 32);
     setPosition({
@@ -89,6 +89,7 @@ export const CodeBlock: FC<Props> = ({
       y: Math.max(16, (window.innerHeight - height) / 2),
     });
     setDetached(true);
+    setMaximized(fullScreen);
   };
 
   const dock = () => {
@@ -166,10 +167,45 @@ export const CodeBlock: FC<Props> = ({
         onPointerUp={detached ? stopDragging : undefined}
         onPointerCancel={detached ? stopDragging : undefined}
       >
-        <div className="flex gap-1.5">
-          <span className="h-2.5 w-2.5 rounded-full bg-red-500/70" />
-          <span className="h-2.5 w-2.5 rounded-full bg-yellow-500/70" />
-          <span className="h-2.5 w-2.5 rounded-full bg-green-500/70" />
+        <div className="flex items-center gap-0.5" aria-label="Editor window controls">
+          <button
+            type="button"
+            onClick={dock}
+            disabled={!detached}
+            aria-label="Dock editor back in its card"
+            title={detached ? "Dock editor" : "Editor is docked"}
+            className="flex h-7 w-7 items-center justify-center rounded-full disabled:cursor-default"
+          >
+            <span className={cn("flex h-5 w-5 items-center justify-center rounded-full bg-red-500/75 text-red-950 transition", detached && "hover:bg-red-400")}>
+              <LuPanelTopOpen size={11} aria-hidden="true" />
+            </span>
+          </button>
+          <button
+            type="button"
+            onClick={() => detach()}
+            disabled={detached}
+            aria-label="Detach editor from its card"
+            title={detached ? "Editor is detached" : "Detach editor"}
+            className="flex h-7 w-7 items-center justify-center rounded-full disabled:cursor-default"
+          >
+            <span className={cn("flex h-5 w-5 items-center justify-center rounded-full bg-yellow-500/75 text-yellow-950 transition", !detached && "hover:bg-yellow-400")}>
+              <LuExternalLink size={11} aria-hidden="true" />
+            </span>
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              if (detached) setMaximized((value) => !value);
+              else detach(true);
+            }}
+            aria-label={maximized ? "Minimize editor full screen" : "Open editor full screen"}
+            title={maximized ? "Minimize full screen (Esc)" : "Full screen"}
+            className="flex h-7 w-7 items-center justify-center rounded-full"
+          >
+            <span className="flex h-5 w-5 items-center justify-center rounded-full bg-green-500/75 text-green-950 transition hover:bg-green-400">
+              {maximized ? <LuMinimize size={12} aria-hidden="true" /> : <LuMaximize2 size={11} aria-hidden="true" />}
+            </span>
+          </button>
         </div>
         <div className="flex items-center gap-1">
           <Button
@@ -196,28 +232,6 @@ export const CodeBlock: FC<Props> = ({
               </>
             )}
           </Button>
-          {!detached && (
-            <Button onClick={detach} aria-label="Open editor in a window" title="Detach editor" variant="ghost" size="icon" className="h-8 w-8 text-muted-foreground">
-              <LuExternalLink size={14} />
-            </Button>
-          )}
-          {detached && (
-            <>
-              <Button
-                onClick={() => setMaximized((value) => !value)}
-                aria-label={maximized ? "Restore editor window" : "Open editor full screen"}
-                title={maximized ? "Restore window (Esc)" : "Full screen"}
-                variant="ghost"
-                size="icon"
-                className="h-8 w-8 text-muted-foreground"
-              >
-                {maximized ? <LuMinimize2 size={14} /> : <LuMaximize2 size={14} />}
-              </Button>
-              <Button onClick={dock} aria-label="Dock editor back in its card" title="Dock editor" variant="ghost" size="icon" className="h-8 w-8 text-muted-foreground">
-                <LuPanelTopOpen size={14} />
-              </Button>
-            </>
-          )}
         </div>
       </div>
       <div className="min-h-0 flex-1">
