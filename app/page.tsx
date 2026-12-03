@@ -18,6 +18,7 @@ import {
 } from "react-icons/lu";
 import { toast } from "sonner";
 import { CodeBlock } from "./components/CodeBlock";
+import { CodeOptimizer } from "./components/CodeOptimizer";
 import { CodeExplainer } from "./components/CodeExplainer";
 import Footer from "./components/Footer";
 import Header from "./components/Header";
@@ -41,11 +42,12 @@ import { copyToClipboard } from "./utils/copy";
 import { cn } from "@/lib/utils";
 
 type Mode = "code" | "natural";
-type Feature = "shifter" | "explain" | "snippets" | "projects";
+type Feature = "shifter" | "explain" | "optimizer" | "snippets" | "projects";
 
 const features: { id: Feature; label: string; description: string; icon: typeof LuCode2 }[] = [
   { id: "shifter", label: "Code Shifter", description: "Translate or generate code", icon: LuCode2 },
-  { id: "explain", label: "Code Explain", description: "Understand input or output", icon: LuMessageSquare },
+  { id: "explain", label: "Code Explainer", description: "Understand input or output", icon: LuMessageSquare },
+  { id: "optimizer", label: "Code Optimizer", description: "Improve speed and clarity", icon: LuGauge },
   { id: "snippets", label: "Snippet Generator", description: "Create focused examples", icon: LuFileCode2 },
   { id: "projects", label: "Project Starter", description: "Scaffold a small project", icon: LuFolderPlus },
 ];
@@ -243,7 +245,7 @@ export default function HomePage() {
         <Card className="relative overflow-hidden border-border/60 bg-card/80 p-3 backdrop-blur">
           <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_top_right,hsl(var(--primary)/0.12),transparent_45%)]" />
           <div className="relative flex flex-col gap-3 xl:flex-row xl:items-center xl:justify-between">
-            <div className="grid w-full grid-cols-2 gap-1 rounded-2xl border border-border/60 bg-muted/50 p-1.5 sm:grid-cols-4 xl:max-w-3xl" role="tablist" aria-label="CodeShifter features">
+            <div className="grid w-full grid-cols-2 gap-1 rounded-2xl border border-border/60 bg-muted/50 p-1.5 sm:grid-cols-5 xl:max-w-4xl" role="tablist" aria-label="CodeShifter features">
               {features.map(({ id, label, description, icon: Icon }) => <button key={id} type="button" role="tab" aria-selected={activeFeature === id} onClick={() => setActiveFeature(id)} className={cn("group flex min-h-15 items-center gap-2 rounded-xl px-2.5 py-2 text-left transition-all duration-200", activeFeature === id ? "bg-primary text-primary-foreground shadow-lg shadow-primary/25 ring-1 ring-primary/70" : "text-muted-foreground hover:bg-background/80 hover:text-foreground")}>
                 <span className={cn("flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border", activeFeature === id ? "border-primary-foreground/25 bg-primary-foreground/10" : "border-border/60 bg-background/50 group-hover:border-primary/30")}><Icon size={16} /></span>
                 <span className="min-w-0"><span className="block truncate text-xs font-semibold sm:text-sm">{label}</span><span className={cn("hidden truncate text-[10px] sm:block", activeFeature === id ? "text-primary-foreground/75" : "text-muted-foreground")}>{description}</span></span>
@@ -485,6 +487,19 @@ export default function HomePage() {
           model={model}
           input={{ code: inputCode, language: inputLanguage }}
           output={{ code: hasTranslated ? outputCode : "", language: outputLanguage }}
+        />}
+        {activeFeature === "optimizer" && <CodeOptimizer
+          model={model}
+          onUseOptimized={(language, code) => {
+            setMode("code");
+            setInputLanguage(language);
+            setInputCode(code);
+            setOutputCode("");
+            setHasTranslated(false);
+            setDidCopy(false);
+            setActiveFeature("shifter");
+            toast.success("Optimized code loaded into Code Shifter.");
+          }}
         />}
         {activeFeature === "snippets" && <SnippetGenerator
           model={model}

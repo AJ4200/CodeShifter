@@ -8,9 +8,10 @@ CodeShifter is a Groq-powered code translator that shifts code across languages 
 - Groq model selection
 - Fast streaming-free responses
 - Polished cyan/black/white UI with shadcn-style components
-- Separate Code Shifter, Code Explain, Common Snippet Generator, and Project Starter tools
+- Separate Code Shifter, Code Explain, Code Optimizer, Common Snippet Generator, and Project Starter tools
 - AI-generated common snippets and starter projects for each listed programming technology
 - Text-based code explanations with follow-up questions
+- Language-aware code optimization for performance, readability, security, or balanced improvements
 
 The available models are Groq's production `openai/gpt-oss-120b` (default)
 and `openai/gpt-oss-20b`. Model availability depends on your Groq account;
@@ -61,6 +62,8 @@ Returns plain text output from the model.
 
 `POST /api/workbench` powers snippets, project starters, and explanations using
 the selected Groq model. All generation requires `GROQ_API_KEY`.
+`POST /api/detect-language` identifies supported code languages, and
+`POST /api/optimize` returns optimized code, a summary, and specific changes.
 
 ## Connected tools
 
@@ -80,6 +83,13 @@ also be detected with **Detect language** or assigned a language manually.
 Follow-up questions are text-based. Code, questions, and conversation history
 are sent to Groq to generate answers. Start a new explanation to use changed
 code or continue after reaching the conversation limit.
+
+The Code Optimizer detects the language of pasted code and can also detect typed
+code on demand or accept a manual language selection. Choose a balanced,
+performance, readability, or security goal and optionally add constraints. The
+result includes optimized source, a summary, and a list of changes, and can be
+sent directly to Code Shifter. Always review generated code before using it;
+optimization does not run the code or automatically benchmark behavior.
 
 ## Scripts
 - `pnpm dev`
