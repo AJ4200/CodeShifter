@@ -12,6 +12,7 @@ CodeShifter is a Groq-powered code translator that shifts code across languages 
 - AI-generated common snippets and starter projects for each listed programming technology
 - Text-based code explanations with follow-up questions
 - Language-aware code optimization for performance, readability, security, or balanced improvements
+- Versioned EULA with browser-local acceptance and footer access
 
 The available models are Groq's production `openai/gpt-oss-120b` (default)
 and `openai/gpt-oss-20b`. Model availability depends on your Groq account;

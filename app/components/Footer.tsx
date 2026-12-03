@@ -1,4 +1,5 @@
 import { LuGithub, LuHeart, LuLinkedin } from "react-icons/lu";
+import { EulaDialog } from "./EulaDialog";
 
 const Footer = () => {
   const socialLinks = [
@@ -32,6 +33,7 @@ const Footer = () => {
           </span>
         </div>
         <div className="flex items-center gap-3">
+          <EulaDialog />
           {socialLinks.map((link) => (
             <a
               key={link.name}
