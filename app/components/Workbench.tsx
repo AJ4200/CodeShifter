@@ -4,7 +4,7 @@ import { useState } from "react";
 import { LuDownload, LuFileCode2, LuFolderPlus, LuLoader2, LuSparkles } from "react-icons/lu";
 import { toast } from "sonner";
 import { languages } from "../lib/languages";
-import { isStoredString, usePersistentState } from "../lib/workspace-history";
+import { isStoredString, recordWorkspaceHistory, usePersistentState } from "../lib/workspace-history";
 import type { GroqModel } from "../types/types";
 import { isProjectTemplate, type ProjectTemplate } from "../types/workbench";
 import { CodeBlock } from "./CodeBlock";
@@ -131,6 +131,24 @@ export function SnippetGenerator({ model, onUseSnippet }: { model: GroqModel; on
     try {
       const result = await requestWorkbench({ action: "snippet", language, topic: requestTopic, model });
       setSnippet(result.text);
+      try {
+        recordWorkspaceHistory({
+          feature: "snippets",
+          title: `${language} snippet`,
+          detail: requestTopic.slice(0, 100),
+          preview: String(result.text).slice(0, 320),
+          values: {
+            "snippets.language": language,
+            "snippets.topic": topic,
+            "snippets.custom-topic": customTopic,
+            "snippets.result": result.text,
+            "selected-model": model,
+          },
+        });
+      } catch (error) {
+        console.error("Could not save snippet history:", error);
+        toast.error("Snippet ready, but history could not be saved.");
+      }
       toast.success("Snippet generated.");
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "Request failed.");
@@ -179,6 +197,23 @@ export function ProjectStarter({ model, onUseProjectFile }: { model: GroqModel; 
     try {
       const result = await requestWorkbench({ action: "template", language, topic: project, model });
       setTemplate(result.template);
+      try {
+        recordWorkspaceHistory({
+          feature: "projects",
+          title: `${language} project starter`,
+          detail: `${result.template.files.length} files · ${project}`.slice(0, 100),
+          preview: result.template.description.slice(0, 320),
+          values: {
+            "projects.language": language,
+            "projects.description": project,
+            "projects.result": result.template,
+            "selected-model": model,
+          },
+        });
+      } catch (error) {
+        console.error("Could not save project history:", error);
+        toast.error("Project ready, but history could not be saved.");
+      }
       toast.success("Project starter generated.");
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "Request failed.");

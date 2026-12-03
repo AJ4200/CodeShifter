@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { LuArrowRight, LuGauge, LuLoader2, LuSparkles } from "react-icons/lu";
 import { toast } from "sonner";
 import { languages } from "../lib/languages";
-import { isStoredString, usePersistentState } from "../lib/workspace-history";
+import { isStoredString, recordWorkspaceHistory, usePersistentState } from "../lib/workspace-history";
 import {
   isOptimizationResult,
   optimizationGoals,
@@ -143,6 +143,25 @@ export function CodeOptimizer({
         throw new Error("Optimization returned an invalid response. Please try again.");
       }
       setResult(payload);
+      try {
+        recordWorkspaceHistory({
+          feature: "optimizer",
+          title: `${language} · ${optimizationGoals.find((item) => item.value === goal)?.label || "Balanced"}`,
+          detail: payload.summary.slice(0, 100),
+          preview: payload.code.slice(0, 320),
+          values: {
+            "optimizer.code": code,
+            "optimizer.language": language,
+            "optimizer.goal": goal,
+            "optimizer.instructions": instructions,
+            "optimizer.result": payload,
+            "selected-model": model,
+          },
+        });
+      } catch (error) {
+        console.error("Could not save optimization history:", error);
+        toast.error("Optimization ready, but history could not be saved.");
+      }
       toast.success("Optimized code ready. Review the changes before using it.");
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "Optimization failed.");

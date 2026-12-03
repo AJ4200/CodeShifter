@@ -13,7 +13,7 @@ CodeShifter is a Groq-powered code translator that shifts code across languages 
 - Text-based code explanations with follow-up questions
 - Language-aware code optimization for performance, readability, security, or balanced improvements
 - Versioned EULA with browser-local acceptance and footer access
-- Browser-local workspace history with a preview drawer, one-click resume, and reset for inputs and generated results
+- Browser-local multi-entry run history with search, rename, delete, restore, and reset controls
 
 The available models are Groq's production `openai/gpt-oss-120b` (default)
 and `openai/gpt-oss-20b`. Model availability depends on your Groq account;
@@ -97,8 +97,8 @@ CodeShifter remembers the selected feature and model, along with each tool's
 inputs, languages, conversations, and results in browser storage. Use the trash
 button beside the model selector to clear saved workspace history. This storage
 is local to the browser and should not be treated as secure storage for secrets.
-The **History** button opens previews of saved tool work and resumes the selected
-workspace directly.
+The **History** button opens up to 50 timestamped runs across all tools. Search,
+rename, delete, or restore a saved run to reopen its complete workspace state.
 
 ## Scripts
 - `pnpm dev`

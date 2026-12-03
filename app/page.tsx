@@ -47,6 +47,7 @@ import {
   clearSavedWorkspace,
   isStoredBoolean,
   isStoredString,
+  recordWorkspaceHistory,
   usePersistentState,
 } from "./lib/workspace-history";
 
@@ -164,6 +165,26 @@ export default function HomePage() {
 
       setOutputCode(text);
       setHasTranslated(true);
+      try {
+        recordWorkspaceHistory({
+          feature: "shifter",
+          title: `${inputLanguage} to ${outputLanguage}`,
+          detail: model,
+          preview: text.slice(0, 320),
+          values: {
+            "shifter.mode": mode,
+            "shifter.input-language": inputLanguage,
+            "shifter.output-language": outputLanguage,
+            "shifter.input-code": inputCode,
+            "shifter.output-code": text,
+            "shifter.has-translated": true,
+            "selected-model": model,
+          },
+        });
+      } catch (error) {
+        console.error("Could not save translation history:", error);
+        toast.error("Translation ready, but history could not be saved.");
+      }
 
       const copied = await copyToClipboard(text);
       setDidCopy(copied);

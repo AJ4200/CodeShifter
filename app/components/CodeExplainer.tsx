@@ -5,7 +5,7 @@ import { LuLoader2, LuMessageSquare, LuRefreshCw } from "react-icons/lu";
 import { toast } from "sonner";
 import { codeSyntax } from "../lib/code-syntax";
 import { languages } from "../lib/languages";
-import { isStoredString, usePersistentState } from "../lib/workspace-history";
+import { isStoredString, recordWorkspaceHistory, usePersistentState } from "../lib/workspace-history";
 import type { GroqModel } from "../types/types";
 import type { ConversationMessage } from "../types/workbench";
 import { requestWorkbench } from "./Workbench";
@@ -156,10 +156,52 @@ export function CodeExplainer({ input, output, model }: { input: Source; output:
         setSource({ ...selected });
         setInitialAnswer(result.text);
         setMessages([]);
+        try {
+          recordWorkspaceHistory({
+            feature: "explain",
+            title: `${selected.language} explanation`,
+            detail: sourceChoice === "manual" ? "Explainer editor" : `Code Shifter ${sourceChoice}`,
+            preview: String(result.text).slice(0, 320),
+            values: {
+              "explainer.source-choice": sourceChoice,
+              "explainer.code": manualCode,
+              "explainer.language": manualLanguage,
+              "explainer.source": selected,
+              "explainer.answer": result.text,
+              "explainer.messages": [],
+              "explainer.question": "",
+              "selected-model": model,
+            },
+          });
+        } catch (error) {
+          console.error("Could not save explanation history:", error);
+          toast.error("Explanation ready, but history could not be saved.");
+        }
         toast.success("Explanation ready.");
       } else {
         setMessages([...nextMessages, { role: "assistant", content: result.text }]);
         setQuestion("");
+        try {
+          recordWorkspaceHistory({
+            feature: "explain",
+            title: `${selected.language} follow-up`,
+            detail: question.trim().slice(0, 80),
+            preview: String(result.text).slice(0, 320),
+            values: {
+              "explainer.source-choice": sourceChoice,
+              "explainer.code": manualCode,
+              "explainer.language": manualLanguage,
+              "explainer.source": selected,
+              "explainer.answer": initialAnswer,
+              "explainer.messages": [...nextMessages, { role: "assistant", content: result.text }],
+              "explainer.question": "",
+              "selected-model": model,
+            },
+          });
+        } catch (error) {
+          console.error("Could not save follow-up history:", error);
+          toast.error("Answer ready, but history could not be saved.");
+        }
         toast.success("Answer ready.");
       }
     } catch (error) {
