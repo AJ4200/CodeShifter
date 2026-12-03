@@ -9,6 +9,13 @@ function storageKey(name: string) {
   return `${WORKSPACE_PREFIX}${name}`;
 }
 
+export function readSavedWorkspaceValue(name: string): unknown | null {
+  const key = storageKey(name);
+  const saved = window.localStorage.getItem(key);
+  if (saved === null) return null;
+  return JSON.parse(saved);
+}
+
 export function clearSavedWorkspace() {
   try {
     const keys = Object.keys(window.localStorage).filter((key) => key.startsWith(WORKSPACE_PREFIX));

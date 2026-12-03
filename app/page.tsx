@@ -29,6 +29,7 @@ import { ModelSelect } from "./components/ModelSelect";
 import { TextBlock } from "./components/TextBlock";
 import { ThemedToaster } from "./components/ThemedToaster";
 import { ProjectStarter, SnippetGenerator } from "./components/Workbench";
+import { WorkspaceHistory } from "./components/WorkspaceHistory";
 import { Badge } from "./components/ui/badge";
 import {
   Card,
@@ -225,7 +226,7 @@ export default function HomePage() {
         </div>
       </div>
 
-      <main className="relative mx-auto flex w-full max-w-6xl flex-1 flex-col gap-6 px-4 pb-12 pt-10 sm:px-6 lg:px-8">
+      <main id="workspace" className="relative mx-auto flex w-full max-w-6xl flex-1 scroll-mt-20 flex-col gap-6 px-4 pb-12 pt-10 sm:px-6 lg:px-8">
         <section className="relative overflow-hidden rounded-3xl border border-border/60 bg-card/80 p-6 shadow-2xl shadow-black/20 backdrop-blur-xl">
           <div className="absolute -right-20 -top-20 h-60 w-60 rounded-full bg-primary/15 blur-3xl" />
           <div className="absolute -left-20 bottom-[-6rem] h-60 w-60 rounded-full bg-primary/10 blur-3xl" />
@@ -282,6 +283,7 @@ export default function HomePage() {
             </div>
             <div className="flex items-end gap-2">
               <div className="min-w-[220px] xl:w-60"><ModelSelect model={model} onChange={setModel} /></div>
+              <WorkspaceHistory onOpenFeature={setActiveFeature} />
               <Button
                 type="button"
                 variant="outline"
