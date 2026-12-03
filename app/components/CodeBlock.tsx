@@ -43,6 +43,7 @@ export const CodeBlock: FC<Props> = ({
   const [detached, setDetached] = useState(false);
   const [maximized, setMaximized] = useState(false);
   const [position, setPosition] = useState({ x: 16, y: 16 });
+  const [windowSize, setWindowSize] = useState({ width: 760, height: 520 });
   const windowRef = useRef<HTMLDivElement | null>(null);
   const drag = useRef<{
     pointerId: number;
@@ -50,6 +51,13 @@ export const CodeBlock: FC<Props> = ({
     startY: number;
     originX: number;
     originY: number;
+  } | null>(null);
+  const resizeDrag = useRef<{
+    pointerId: number;
+    startX: number;
+    startY: number;
+    width: number;
+    height: number;
   } | null>(null);
   const hasPhpTags = language === "PHP" && code.includes("<?");
   const extensions = useMemo(
@@ -79,6 +87,22 @@ export const CodeBlock: FC<Props> = ({
     return () => window.removeEventListener("keydown", handleKeyDown);
   }, [detached, maximized]);
 
+  useEffect(() => {
+    if (!detached) return;
+    const handleResize = () => {
+      setWindowSize((current) => ({
+        width: Math.min(current.width, Math.max(240, window.innerWidth - 16)),
+        height: Math.min(current.height, Math.max(200, window.innerHeight - 16)),
+      }));
+      setPosition((current) => ({
+        x: Math.min(current.x, Math.max(8, window.innerWidth - 80)),
+        y: Math.min(current.y, Math.max(8, window.innerHeight - 56)),
+      }));
+    };
+    window.addEventListener("resize", handleResize);
+    return () => window.removeEventListener("resize", handleResize);
+  }, [detached]);
+
   const handleCopy = async () => {
     const ok = await copyToClipboard(code);
     setCopyState(ok ? "success" : "error");
@@ -87,6 +111,7 @@ export const CodeBlock: FC<Props> = ({
   const detach = (fullScreen = false) => {
     const width = Math.min(760, window.innerWidth - 32);
     const height = Math.min(520, window.innerHeight - 32);
+    setWindowSize({ width, height });
     setPosition({
       x: Math.max(16, (window.innerWidth - width) / 2),
       y: Math.max(16, (window.innerHeight - height) / 2),
@@ -99,6 +124,7 @@ export const CodeBlock: FC<Props> = ({
     setMaximized(false);
     setDetached(false);
     drag.current = null;
+    resizeDrag.current = null;
   };
 
   const startDragging = (event: PointerEvent<HTMLDivElement>) => {
@@ -135,15 +161,47 @@ export const CodeBlock: FC<Props> = ({
     drag.current = null;
   };
 
+  const startResizing = (event: PointerEvent<HTMLDivElement>) => {
+    if (maximized) return;
+    event.stopPropagation();
+    event.currentTarget.setPointerCapture(event.pointerId);
+    resizeDrag.current = {
+      pointerId: event.pointerId,
+      startX: event.clientX,
+      startY: event.clientY,
+      width: windowSize.width,
+      height: windowSize.height,
+    };
+  };
+
+  const resizeWindow = (event: PointerEvent<HTMLDivElement>) => {
+    const current = resizeDrag.current;
+    if (!current || current.pointerId !== event.pointerId) return;
+    const maxWidth = Math.max(240, window.innerWidth - position.x - 8);
+    const maxHeight = Math.max(200, window.innerHeight - position.y - 8);
+    setWindowSize({
+      width: Math.min(maxWidth, Math.max(Math.min(280, maxWidth), current.width + event.clientX - current.startX)),
+      height: Math.min(maxHeight, Math.max(Math.min(240, maxHeight), current.height + event.clientY - current.startY)),
+    });
+  };
+
+  const stopResizing = (event: PointerEvent<HTMLDivElement>) => {
+    if (resizeDrag.current?.pointerId !== event.pointerId) return;
+    if (event.currentTarget.hasPointerCapture(event.pointerId)) {
+      event.currentTarget.releasePointerCapture(event.pointerId);
+    }
+    resizeDrag.current = null;
+  };
+
   const editor = (
     <div
       ref={windowRef}
       className={cn(
         "flex flex-col overflow-hidden border border-border/60 bg-background/95 shadow-2xl backdrop-blur-xl",
         detached
-          ? "fixed z-[100] min-h-[240px] min-w-[280px] resize rounded-2xl shadow-black/40"
+          ? "fixed z-[100] rounded-2xl shadow-black/40"
           : "relative flex-1 rounded-2xl shadow-sm",
-        maximized && "resize-none rounded-none",
+        maximized && "rounded-none",
       )}
       style={
         detached
@@ -152,8 +210,8 @@ export const CodeBlock: FC<Props> = ({
             : {
                 left: position.x,
                 top: position.y,
-                width: Math.min(760, window.innerWidth - 32),
-                height: Math.min(520, window.innerHeight - 32),
+                width: windowSize.width,
+                height: windowSize.height,
                 maxWidth: "calc(100vw - 16px)",
                 maxHeight: "calc(100dvh - 16px)",
               }
@@ -177,9 +235,9 @@ export const CodeBlock: FC<Props> = ({
             disabled={!detached}
             aria-label="Dock editor back in its card"
             title={detached ? "Dock editor" : "Editor is docked"}
-            className="flex h-7 w-7 items-center justify-center rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-default"
+            className="flex h-11 w-11 items-center justify-center rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-default sm:h-7 sm:w-7"
           >
-            <span className={cn("flex h-5 w-5 items-center justify-center rounded-full bg-red-500/75 text-red-950 transition", detached && "hover:bg-red-400")}>
+            <span className={cn("flex h-7 w-7 items-center justify-center rounded-full bg-red-500/75 text-red-950 transition sm:h-5 sm:w-5", detached && "hover:bg-red-400")}>
               <LuPanelTopOpen size={11} aria-hidden="true" />
             </span>
           </button>
@@ -189,9 +247,9 @@ export const CodeBlock: FC<Props> = ({
             disabled={detached}
             aria-label="Detach editor from its card"
             title={detached ? "Editor is detached" : "Detach editor"}
-            className="flex h-7 w-7 items-center justify-center rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-default"
+            className="flex h-11 w-11 items-center justify-center rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-default sm:h-7 sm:w-7"
           >
-            <span className={cn("flex h-5 w-5 items-center justify-center rounded-full bg-yellow-500/75 text-yellow-950 transition", !detached && "hover:bg-yellow-400")}>
+            <span className={cn("flex h-7 w-7 items-center justify-center rounded-full bg-yellow-500/75 text-yellow-950 transition sm:h-5 sm:w-5", !detached && "hover:bg-yellow-400")}>
               <LuExternalLink size={11} aria-hidden="true" />
             </span>
           </button>
@@ -203,9 +261,9 @@ export const CodeBlock: FC<Props> = ({
             }}
             aria-label={maximized ? "Minimize editor full screen" : "Open editor full screen"}
             title={maximized ? "Minimize full screen (Esc)" : "Full screen"}
-            className="flex h-7 w-7 items-center justify-center rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            className="flex h-11 w-11 items-center justify-center rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:h-7 sm:w-7"
           >
-            <span className="flex h-5 w-5 items-center justify-center rounded-full bg-green-500/75 text-green-950 transition hover:bg-green-400">
+            <span className="flex h-7 w-7 items-center justify-center rounded-full bg-green-500/75 text-green-950 transition hover:bg-green-400 sm:h-5 sm:w-5">
               {maximized ? <LuMinimize size={12} aria-hidden="true" /> : <LuMaximize2 size={11} aria-hidden="true" />}
             </span>
           </button>
@@ -255,6 +313,19 @@ export const CodeBlock: FC<Props> = ({
           style={{ fontSize: "13px" }}
         />
       </div>
+      {detached && !maximized && (
+        <div
+          onPointerDown={startResizing}
+          onPointerMove={resizeWindow}
+          onPointerUp={stopResizing}
+          onPointerCancel={stopResizing}
+          role="presentation"
+          aria-hidden="true"
+          className="absolute bottom-0 right-0 z-10 flex h-11 w-11 touch-none cursor-nwse-resize items-end justify-end p-2 text-muted-foreground"
+        >
+          <span className="h-3 w-3 border-b-2 border-r-2 border-current opacity-70" />
+        </div>
+      )}
     </div>
   );
 

@@ -9,6 +9,7 @@ CodeShifter is a Groq-powered code translator that shifts code across languages 
 - Fast streaming generation with cancel and retry controls
 - Keyboard-first workflow with `Ctrl/Cmd+Enter`, `Alt+1`–`Alt+5`, arrow-key tabs, and editor window shortcuts
 - Local-first language detection for common code, with Groq fallback only when the browser result is uncertain
+- Mobile bottom navigation, responsive control layouts, and touch-resizable floating editors
 - Polished cyan/black/white UI with shadcn-style components
 - Separate Code Shifter, Code Explain, Code Optimizer, Common Snippet Generator, and Project Starter tools
 - AI-generated common snippets and starter projects for each listed programming technology

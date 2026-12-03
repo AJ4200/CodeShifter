@@ -18,7 +18,7 @@ const Footer = () => {
   const currentYear = new Date().getFullYear();
 
   return (
-    <footer className="w-full border-t border-border/60 bg-background/60">
+    <footer className="w-full border-t border-border/60 bg-background/60 pb-20 sm:pb-0">
       <div className="mx-auto flex max-w-6xl flex-col gap-4 px-4 py-6 sm:flex-row sm:items-center sm:justify-between sm:px-6">
         <div className="flex flex-col gap-1">
           <span className="text-sm font-semibold text-foreground">CodeShifter</span>

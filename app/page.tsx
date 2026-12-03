@@ -247,6 +247,16 @@ export default function HomePage() {
     }
   };
 
+  const selectMobileFeature = (feature: Feature) => {
+    setActiveFeature(feature);
+    requestAnimationFrame(() => {
+      document.getElementById("workspace")?.scrollIntoView({
+        behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth",
+        block: "start",
+      });
+    });
+  };
+
   return (
     <div className="relative min-h-screen overflow-hidden bg-background text-foreground">
       <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_top,hsl(var(--primary)/0.22),transparent_55%)]" />
@@ -274,7 +284,7 @@ export default function HomePage() {
         </div>
       </div>
 
-      <main id="workspace" className="relative mx-auto flex w-full max-w-6xl flex-1 scroll-mt-20 flex-col gap-6 px-4 pb-12 pt-10 sm:px-6 lg:px-8">
+      <main id="workspace" className="relative mx-auto flex w-full max-w-6xl flex-1 scroll-mt-20 flex-col gap-6 px-4 pb-28 pt-10 sm:px-6 sm:pb-12 lg:px-8">
         <section className="relative overflow-hidden rounded-3xl border border-border/60 bg-card/80 p-6 shadow-2xl shadow-black/20 backdrop-blur-xl">
           <div className="absolute -right-20 -top-20 h-60 w-60 rounded-full bg-primary/15 blur-3xl" />
           <div className="absolute -left-20 bottom-[-6rem] h-60 w-60 rounded-full bg-primary/10 blur-3xl" />
@@ -323,7 +333,7 @@ export default function HomePage() {
         <Card className="relative overflow-hidden border-border/60 bg-card/80 p-3 backdrop-blur">
           <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_top_right,hsl(var(--primary)/0.12),transparent_45%)]" />
           <div className="relative flex flex-col gap-3 xl:flex-row xl:items-center xl:justify-between">
-            <div className="grid w-full grid-cols-2 gap-1 rounded-2xl border border-border/60 bg-muted/50 p-1.5 sm:grid-cols-5 xl:max-w-4xl" role="tablist" aria-label="CodeShifter features">
+            <div className="hidden w-full grid-cols-5 gap-1 rounded-2xl border border-border/60 bg-muted/50 p-1.5 sm:grid xl:max-w-4xl" role="tablist" aria-label="CodeShifter features">
               {features.map(({ id, label, description, icon: Icon }, index) => <button
                 key={id}
                 ref={(element) => { if (element) featureTabs.current[index] = element; }}
@@ -350,8 +360,8 @@ export default function HomePage() {
                 <span className="min-w-0"><span className="block truncate text-xs font-semibold sm:text-sm">{label}</span><span className={cn("hidden truncate text-[10px] sm:block", activeFeature === id ? "text-primary-foreground/75" : "text-muted-foreground")}>{description}</span></span>
               </button>)}
             </div>
-            <div className="flex items-end gap-2">
-              <div className="min-w-[220px] xl:w-60"><ModelSelect model={model} onChange={setModel} /></div>
+            <div className="flex flex-wrap items-end gap-2">
+              <div className="min-w-0 flex-1 sm:min-w-[220px] xl:w-60 xl:flex-none"><ModelSelect model={model} onChange={setModel} /></div>
               <WorkspaceHistory onOpenFeature={setActiveFeature} />
               <Button
                 type="button"
@@ -650,6 +660,32 @@ export default function HomePage() {
           toast.success("Project file loaded into Code Shifter.");
         }} />}
       </main>
+
+      <nav
+        aria-label="Mobile CodeShifter features"
+        className="fixed inset-x-3 bottom-3 z-40 grid grid-cols-5 gap-1 rounded-2xl border border-border/70 bg-background/90 p-1.5 shadow-2xl shadow-black/30 backdrop-blur-xl sm:hidden"
+      >
+        {features.map(({ id, label, icon: Icon }) => (
+          <button
+            key={id}
+            type="button"
+            onClick={() => selectMobileFeature(id)}
+            aria-current={activeFeature === id ? "page" : undefined}
+            aria-label={label}
+            className={cn(
+              "flex min-h-14 flex-col items-center justify-center gap-1 rounded-xl px-1 text-[9px] font-medium transition",
+              activeFeature === id
+                ? "bg-primary text-primary-foreground shadow-md shadow-primary/20"
+                : "text-muted-foreground hover:bg-muted hover:text-foreground",
+            )}
+          >
+            <Icon size={17} />
+            <span className="max-w-full truncate">
+              {id === "snippets" ? "Snippets" : id === "projects" ? "Projects" : label.replace("Code ", "")}
+            </span>
+          </button>
+        ))}
+      </nav>
 
       <Footer />
       <ThemedToaster />
