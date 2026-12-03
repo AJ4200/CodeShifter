@@ -8,7 +8,7 @@ import { languages } from "../lib/languages";
 import { isStoredString, recordWorkspaceHistory, usePersistentState } from "../lib/workspace-history";
 import type { GroqModel } from "../types/types";
 import type { ConversationMessage } from "../types/workbench";
-import { requestWorkbench } from "./Workbench";
+import { requestWorkbenchStream } from "./Workbench";
 import { CodeBlock } from "./CodeBlock";
 import { LanguageSelect } from "./LanguageSelect";
 import { MarkdownContent } from "./MarkdownContent";
@@ -61,10 +61,15 @@ export function CodeExplainer({ input, output, model }: { input: Source; output:
   const [messages, setMessages] = usePersistentState<ConversationMessage[]>("explainer.messages", [], isConversation);
   const [question, setQuestion] = usePersistentState("explainer.question", "", isStoredString);
   const [pending, setPending] = useState(false);
+  const [streamedAnswer, setStreamedAnswer] = useState("");
+  const [requestError, setRequestError] = useState("");
+  const retryInitial = useRef<boolean>(true);
+  const requestRef = useRef<AbortController | null>(null);
 
   useEffect(() => () => {
     detectionRequest.current?.abort();
     detectionRequest.current = null;
+    requestRef.current?.abort();
   }, []);
 
   useEffect(() => {
@@ -150,8 +155,19 @@ export function CodeExplainer({ input, output, model }: { input: Source; output:
     }
     const nextMessages: ConversationMessage[] = initial ? [] : [...messages, { role: "user", content: question.trim() }];
     setPending(true);
+    setStreamedAnswer("");
+    setRequestError("");
+    retryInitial.current = initial;
+    const controller = new AbortController();
+    requestRef.current = controller;
     try {
-      const result = await requestWorkbench({ action: "explain", model, language: selected.language, code: selected.code, initialAnswer: initial ? "" : initialAnswer, messages: nextMessages });
+      const streamed = await requestWorkbenchStream(
+        { action: "explain", model, language: selected.language, code: selected.code, initialAnswer: initial ? "" : initialAnswer, messages: nextMessages },
+        controller.signal,
+        setStreamedAnswer,
+      );
+      if (!streamed.trim()) throw new Error("The model returned an empty explanation.");
+      const result = { text: streamed };
       if (initial) {
         setSource({ ...selected });
         setInitialAnswer(result.text);
@@ -205,8 +221,15 @@ export function CodeExplainer({ input, output, model }: { input: Source; output:
         toast.success("Answer ready.");
       }
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : "Request failed.");
+      if (error instanceof DOMException && error.name === "AbortError") {
+        toast.message("Explanation cancelled.");
+      } else {
+        const message = error instanceof Error ? error.message : "Request failed.";
+        setRequestError(message);
+        toast.error(message);
+      }
     } finally {
+      if (requestRef.current === controller) requestRef.current = null;
       setPending(false);
     }
   }
@@ -216,6 +239,8 @@ export function CodeExplainer({ input, output, model }: { input: Source; output:
     setInitialAnswer("");
     setMessages([]);
     setQuestion("");
+    setStreamedAnswer("");
+    setRequestError("");
   }
 
   return (
@@ -238,7 +263,15 @@ export function CodeExplainer({ input, output, model }: { input: Source; output:
             }}><SelectTrigger><SelectValue /></SelectTrigger><SelectContent><SelectItem value="manual">Explainer editor</SelectItem><SelectItem value="input">Code Shifter input</SelectItem><SelectItem value="output">Code Shifter output</SelectItem></SelectContent></Select>
           </div>
           {source ? <Button type="button" variant="outline" className="rounded-xl border-sky-400/50 bg-transparent text-sky-400 hover:border-sky-400 hover:bg-sky-400/10 hover:text-sky-300" disabled={pending} onClick={reset}><LuRefreshCw /> New explanation</Button> : <Button type="button" className="min-w-40 rounded-xl border border-sky-400/50 bg-transparent text-sky-400 shadow-none hover:border-sky-400 hover:bg-sky-400/10 hover:text-sky-300" disabled={pending || (sourceChoice === "manual" && (detecting || !manualLanguage || !manualCode.trim() || manualCode.length > 12000))} onClick={() => ask(true)}>{pending ? <><LuLoader2 className="animate-spin" /> Explaining...</> : <><LuMessageSquare /> Explain code</>}</Button>}
+          {pending && <Button type="button" variant="outline" onClick={() => requestRef.current?.abort()}>Cancel</Button>}
+          {!pending && requestError && <Button type="button" variant="outline" onClick={() => ask(retryInitial.current)}>Retry</Button>}
         </div>
+        {!source && pending && streamedAnswer && (
+          <div className="rounded-2xl border border-sky-400/20 bg-sky-500/[0.04] p-4 text-sm" aria-live="polite">
+            <p className="mb-2 text-xs font-semibold text-sky-400">Streaming explanation...</p>
+            <MarkdownContent content={streamedAnswer} />
+          </div>
+        )}
         {sourceChoice === "manual" && <div className="space-y-3">
           <div className="flex flex-wrap items-end gap-3">
             <div className="min-w-52">
@@ -268,6 +301,12 @@ export function CodeExplainer({ input, output, model }: { input: Source; output:
             <p className="text-xs text-muted-foreground">Explaining {source.language} from {sourceChoice === "manual" ? "explainer editor" : sourceChoice === "input" ? "Code Shifter input" : "Code Shifter output"}</p>
             <div><p className="mb-2 font-semibold text-foreground">Explanation</p><MarkdownContent content={initialAnswer} /></div>
             {messages.map((message, index) => <div key={index}><p className="mb-2 font-semibold text-foreground">{message.role === "user" ? "You" : "CodeShifter"}</p>{message.role === "assistant" ? <MarkdownContent content={message.content} /> : <p className="whitespace-pre-wrap text-muted-foreground">{message.content}</p>}</div>)}
+            {pending && streamedAnswer && (
+              <div>
+                <p className="mb-2 font-semibold text-sky-400">CodeShifter · answering</p>
+                <MarkdownContent content={streamedAnswer} />
+              </div>
+            )}
           </div>
           <div className="block space-y-1"><Label htmlFor="explanation-question">Follow-up question</Label><Textarea id="explanation-question" maxLength={4000} value={question} disabled={pending || messages.length >= 20} onChange={(event) => setQuestion(event.target.value)} /></div>
           <div className="flex flex-wrap items-center gap-2"><Button type="button" className="rounded-xl border border-sky-400/50 bg-transparent text-sky-400 shadow-none hover:border-sky-400 hover:bg-sky-400/10 hover:text-sky-300" disabled={pending || !question.trim() || messages.length >= 20} onClick={() => ask(false)}>{pending ? <><LuLoader2 className="animate-spin" /> Thinking...</> : <><LuMessageSquare /> Send question</>}</Button>{messages.length >= 20 && <span className="text-xs text-muted-foreground">Conversation limit reached. Start a new explanation to continue.</span>}</div>

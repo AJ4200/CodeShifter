@@ -6,6 +6,7 @@ import { toast } from "sonner";
 import { applyDiffDecisions, createCodeDiff, getReviewWarnings } from "../lib/code-diff";
 import { languages } from "../lib/languages";
 import { isStoredString, recordWorkspaceHistory, usePersistentState } from "../lib/workspace-history";
+import { postTextStream } from "../lib/text-stream";
 import {
   isOptimizationResult,
   optimizationGoals,
@@ -59,7 +60,10 @@ export function CodeOptimizer({
   const [detecting, setDetecting] = useState(false);
   const [pending, setPending] = useState(false);
   const [status, setStatus] = useState("Paste code to detect its language, or select one manually.");
+  const [streamedCharacters, setStreamedCharacters] = useState(0);
+  const [optimizationError, setOptimizationError] = useState("");
   const detectionRequest = useRef<AbortController | null>(null);
+  const optimizationRequest = useRef<AbortController | null>(null);
   const outputRef = useRef<HTMLDivElement | null>(null);
   const diffSegments = useMemo(
     () => result ? createCodeDiff(code, result.code) : [],
@@ -78,7 +82,10 @@ export function CodeOptimizer({
     [code, result],
   );
 
-  useEffect(() => () => detectionRequest.current?.abort(), []);
+  useEffect(() => () => {
+    detectionRequest.current?.abort();
+    optimizationRequest.current?.abort();
+  }, []);
 
   useEffect(() => {
     if (!result) return;
@@ -159,14 +166,18 @@ export function CodeOptimizer({
     setPending(true);
     setResult(null);
     setDiffDecisions({});
+    setStreamedCharacters(0);
+    setOptimizationError("");
+    const controller = new AbortController();
+    optimizationRequest.current = controller;
     try {
-      const response = await fetch("/api/optimize", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ code, language, goal, instructions, model }),
-      });
-      if (!response.ok) throw new Error((await response.text()) || "Optimization failed.");
-      const payload: unknown = await response.json();
+      const streamed = await postTextStream(
+        "/api/optimize",
+        { code, language, goal, instructions, model, stream: true },
+        controller.signal,
+        (text) => setStreamedCharacters(text.length),
+      );
+      const payload: unknown = JSON.parse(streamed.replace(/^```(?:json)?\s*/i, "").replace(/\s*```$/, ""));
       if (!isOptimizationResult(payload)) {
         throw new Error("Optimization returned an invalid response. Please try again.");
       }
@@ -194,8 +205,15 @@ export function CodeOptimizer({
       }
       toast.success("Optimized code ready. Review the changes before using it.");
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : "Optimization failed.");
+      if (error instanceof DOMException && error.name === "AbortError") {
+        toast.message("Optimization cancelled.");
+      } else {
+        const message = error instanceof Error ? error.message : "Optimization failed.";
+        setOptimizationError(message);
+        toast.error(message);
+      }
     } finally {
+      if (optimizationRequest.current === controller) optimizationRequest.current = null;
       setPending(false);
     }
   }
@@ -261,6 +279,21 @@ export function CodeOptimizer({
             >
               {detecting ? <><LuLoader2 className="animate-spin" /> Detecting...</> : "Detect language"}
             </Button>
+            {pending && (
+              <div className="flex items-center gap-2">
+                <span className="text-xs text-muted-foreground">
+                  Streaming optimized result... {streamedCharacters.toLocaleString()} characters
+                </span>
+                <Button type="button" variant="outline" size="sm" onClick={() => optimizationRequest.current?.abort()}>
+                  Cancel
+                </Button>
+              </div>
+            )}
+            {!pending && optimizationError && (
+              <Button type="button" variant="outline" onClick={optimize}>
+                Retry
+              </Button>
+            )}
             <div className="space-y-1">
               <Label>Optimization goal</Label>
               <Select

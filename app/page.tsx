@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
   LuArrowRight,
   LuBinary,
@@ -50,6 +50,7 @@ import {
   recordWorkspaceHistory,
   usePersistentState,
 } from "./lib/workspace-history";
+import { postTextStream } from "./lib/text-stream";
 
 type Mode = "code" | "natural";
 type Feature = "shifter" | "explain" | "optimizer" | "snippets" | "projects";
@@ -79,6 +80,9 @@ export default function HomePage() {
   const [outputCode, setOutputCode] = usePersistentState("shifter.output-code", "", isStoredString);
   const [model, setModel] = usePersistentState<GroqModel>("selected-model", "openai/gpt-oss-120b", isSavedModel);
   const [loading, setLoading] = useState<boolean>(false);
+  const translationRequest = useRef<AbortController | null>(null);
+  const [streamedOutput, setStreamedOutput] = useState("");
+  const [translationError, setTranslationError] = useState("");
   const [hasTranslated, setHasTranslated] = usePersistentState("shifter.has-translated", false, isStoredBoolean);
   const [didCopy, setDidCopy] = useState<boolean>(false);
   const [showSplash, setShowSplash] = useState<boolean>(true);
@@ -88,6 +92,8 @@ export default function HomePage() {
     const t = setTimeout(() => setShowSplash(false), 900);
     return () => clearTimeout(t);
   }, []);
+
+  useEffect(() => () => translationRequest.current?.abort(), []);
 
   const canTranslate = useMemo(() => {
     if (loading) return false;
@@ -133,6 +139,8 @@ export default function HomePage() {
     }
 
     setLoading(true);
+    setTranslationError("");
+    setStreamedOutput("");
     setOutputCode("");
     setHasTranslated(false);
     setDidCopy(false);
@@ -145,19 +153,9 @@ export default function HomePage() {
     };
 
     try {
-      const response = await fetch("/api/translate", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(body),
-      });
-
-      if (!response.ok) {
-        const message = await response.text().catch(() => "");
-        toast.error(message || "Something went wrong. Please try again.");
-        return;
-      }
-
-      const text = await response.text();
+      const controller = new AbortController();
+      translationRequest.current = controller;
+      const text = await postTextStream("/api/translate", body, controller.signal, setStreamedOutput);
       if (!text.trim()) {
         toast.error("Empty response received. Please try again.");
         return;
@@ -193,9 +191,16 @@ export default function HomePage() {
       } else {
         toast.error("Translation complete, but copy failed.");
       }
-    } catch {
-      toast.error("Request failed. Please try again.");
+    } catch (error) {
+      if (error instanceof DOMException && error.name === "AbortError") {
+        toast.message("Translation cancelled.");
+        return;
+      }
+      const message = error instanceof Error ? error.message : "Request failed. Please try again.";
+      setTranslationError(message);
+      toast.error(message);
     } finally {
+      translationRequest.current = null;
       setLoading(false);
     }
   };
@@ -207,6 +212,7 @@ export default function HomePage() {
       : hasTranslated
         ? "Translation complete"
         : "Ready to shift";
+  const visibleOutput = loading ? streamedOutput : outputCode;
 
   const resetWorkspace = () => {
     if (!window.confirm("Clear all saved CodeShifter inputs and generated results from this browser?")) {
@@ -477,9 +483,9 @@ export default function HomePage() {
             </CardHeader>
             <CardContent className="pt-0">
               {outputLanguage === "Natural Language" ? (
-                <TextBlock text={outputCode} />
+                <TextBlock text={visibleOutput} />
               ) : (
-                <CodeBlock code={outputCode} />
+                <CodeBlock code={visibleOutput} />
               )}
             </CardContent>
           </Card>
@@ -510,7 +516,7 @@ export default function HomePage() {
                 />
                 {statusMessage}
               </div>
-              <div className="relative">
+              <div className="relative flex items-center gap-2">
                 <div className="pointer-events-none absolute -inset-2 rounded-2xl bg-primary/20 blur-xl" />
                 <Button
                   onClick={handleTranslate}
@@ -530,6 +536,16 @@ export default function HomePage() {
                     </>
                   )}
                 </Button>
+                {loading && (
+                  <Button type="button" variant="outline" onClick={() => translationRequest.current?.abort()}>
+                    Cancel
+                  </Button>
+                )}
+                {!loading && translationError && (
+                  <Button type="button" variant="outline" onClick={handleTranslate}>
+                    Retry
+                  </Button>
+                )}
               </div>
             </div>
           </div>
