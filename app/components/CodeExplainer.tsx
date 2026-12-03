@@ -7,6 +7,7 @@ import { codeSyntax } from "../lib/code-syntax";
 import { languages } from "../lib/languages";
 import { isStoredString, recordWorkspaceHistory, usePersistentState } from "../lib/workspace-history";
 import { useActionShortcut } from "../lib/keyboard";
+import { detectCodeLanguage, detectLanguageLocally } from "../lib/language-detection";
 import type { GroqModel } from "../types/types";
 import type { ConversationMessage } from "../types/workbench";
 import { requestWorkbenchStream } from "./Workbench";
@@ -103,25 +104,24 @@ export function CodeExplainer({ input, output, model }: { input: Source; output:
     const controller = new AbortController();
     detectionRequest.current = controller;
     setDetecting(true);
-    setDetectionMessage("Detecting language...");
+    setDetectionMessage("Checking language locally...");
     try {
-      const response = await fetch("/api/detect-language", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ code, model }),
-        signal: controller.signal,
-      });
-      if (!response.ok) throw new Error((await response.text()) || "Language detection failed.");
-      const result: unknown = await response.json();
-      if (detectionRequest.current !== controller) return;
-      if (typeof result !== "object" || result === null || !("language" in result)) {
-        throw new Error("Language detection returned an invalid response.");
+      const localLanguage = detectLanguageLocally(code);
+      if (localLanguage && languages.some((language) => language === localLanguage)) {
+        setManualLanguage(localLanguage);
+        setDetectionMessage(`Detected ${localLanguage} locally; no code was sent for detection.`);
+        return;
       }
-      if (result.language === null) {
+      setDetectionMessage("Local detection was inconclusive. Asking Groq...");
+      const result = await detectCodeLanguage(code, model, controller.signal);
+      if (detectionRequest.current !== controller) return;
+      if (!result) {
         setDetectionMessage("Language could not be determined. Select it manually.");
-      } else if (typeof result.language === "string" && languages.some((language) => language === result.language)) {
+      } else if (languages.some((language) => language === result.language)) {
         setManualLanguage(result.language);
-        setDetectionMessage(`Detected ${result.language}. You can change it if needed.`);
+        setDetectionMessage(
+          `Groq detected ${result.language}. You can change it if needed.`,
+        );
       } else {
         throw new Error("Language detection returned an invalid response.");
       }
@@ -304,7 +304,7 @@ export function CodeExplainer({ input, output, model }: { input: Source; output:
             }
             setManualCode(value);
           }} onPaste={detectLanguage} />
-          <p className="text-xs text-muted-foreground">Pasted code is sent to Groq for detection. Check the detected language before explaining; you can also select it manually.</p>
+          <p className="text-xs text-muted-foreground">Common languages are detected locally. Uncertain code is sent to Groq; check the result before explaining or select a language manually.</p>
         </div>}
         {source && <>
           <div ref={explanationRef} className="scroll-mt-24 space-y-3 rounded-2xl border border-sky-400/20 bg-sky-500/[0.04] p-4 text-sm shadow-inner shadow-sky-500/5" aria-live="polite">

@@ -8,6 +8,7 @@ import { languages } from "../lib/languages";
 import { isStoredString, recordWorkspaceHistory, usePersistentState } from "../lib/workspace-history";
 import { postTextStream } from "../lib/text-stream";
 import { useActionShortcut } from "../lib/keyboard";
+import { detectCodeLanguage, detectLanguageLocally } from "../lib/language-detection";
 import {
   isOptimizationResult,
   optimizationGoals,
@@ -117,28 +118,22 @@ export function CodeOptimizer({
     const controller = new AbortController();
     detectionRequest.current = controller;
     setDetecting(true);
-    setStatus("Detecting language...");
+    setStatus("Checking language locally...");
     try {
-      const response = await fetch("/api/detect-language", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ code: nextCode, model }),
-        signal: controller.signal,
-      });
-      if (!response.ok) throw new Error((await response.text()) || "Language detection failed.");
-      const payload: unknown = await response.json();
-      if (detectionRequest.current !== controller) return;
-      if (typeof payload !== "object" || payload === null || !("language" in payload)) {
-        throw new Error("Language detection returned an invalid response.");
+      const localLanguage = detectLanguageLocally(nextCode);
+      if (localLanguage && languages.some((item) => item === localLanguage)) {
+        setLanguage(localLanguage);
+        setStatus(`Detected ${localLanguage} locally; no code was sent for detection.`);
+        return;
       }
-      if (payload.language === null) {
+      setStatus("Local detection was inconclusive. Asking Groq...");
+      const result = await detectCodeLanguage(nextCode, model, controller.signal);
+      if (detectionRequest.current !== controller) return;
+      if (!result) {
         setStatus("Language could not be determined. Select it manually.");
-      } else if (
-        typeof payload.language === "string" &&
-        languages.some((item) => item === payload.language)
-      ) {
-        setLanguage(payload.language);
-        setStatus(`Detected ${payload.language}. You can change it if needed.`);
+      } else if (languages.some((item) => item === result.language)) {
+        setLanguage(result.language);
+        setStatus(`Groq detected ${result.language}. You can change it if needed.`);
       } else {
         throw new Error("Language detection returned an invalid response.");
       }
@@ -240,7 +235,7 @@ export function CodeOptimizer({
           </div>
         </div>
         <CardDescription>
-          Paste code for automatic language detection, then improve it while preserving its intended behavior.
+          Common languages are detected locally; uncertain code uses Groq before optimization begins.
         </CardDescription>
       </CardHeader>
       <CardContent className="relative space-y-5">
